@@ -239,7 +239,7 @@ npm start               # 以生产构建启动（不打包）
 npm test                # 自测（496 项）：原文定位、提案冲突、锚点平移、双链解析、流式客户端、公式扫描、HTML 清洗、PDF 批注与写入 PDF、PDF AI 提示词、代码高亮、右键编辑命令、图片保存规则与粘贴提取、缩放规则、文件助手提示词、文件工具与 Agent 循环、生成参数归一化与 usage 解析、会话历史序列化与清洗、模型图标识别、网页 URL 归一化与网页 AI 提示词、dsh 事件映射（工具元信息 / 参数解析 / 文本提取 / usage 折算 / 轮次错误 / 审批摘要 / 补丁路径 / 历史摘要 / dsh 提示词构造 / 运行时可用性）、本地搜索（RSS / HTML 解析、查询提取、响应结构、HTTP 服务与缓存）、图片附件（MIME 嗅探、dsh / OpenAI 内容块、会话序列化与历史）、应用菜单模板（分组 / 勾选与单选状态 / 动作派发 / 默认值 / 主题子菜单）
 npm run icon            # 重新生成应用图标 build/icon.ico + electron/assets/icon.png
 npm run dist            # 打包免安装目录  dist-app/win-unpacked/AiNotes.exe
-npm run dist:installer  # 打包 NSIS 安装包（0.5.3 仅发布免安装版，未制作安装包）
+npm run dist:installer  # 打包 NSIS 安装包（安装向导可选目录，生成 AiNotes Setup <ver>.exe）
 ```
 
 > **关于 `vendor/`（dsh 运行时）**：仓库只提交 `vendor/node/node.exe`（约 91 MB，大文件）、
@@ -300,9 +300,10 @@ node scripts/make-sample-pdf.mjs   # 重新生成 demo-notes/样例论文.pdf（
 
 | 文件 | 用途 |
 | --- | --- |
-| `release\win-unpacked-0.5.3\AiNotes.exe` | 免安装绿色版，整个目录拷走即可运行（0.5.3 仅发布此免安装版，不含安装包） |
+| `release\win-unpacked-0.5.3\AiNotes.exe` | 免安装绿色版，整个目录拷走即可运行 |
+| `release\AiNotes-Setup-0.5.3.exe` | NSIS 安装版（约 217 MB），双击按向导安装（可选安装目录，默认 `%LOCALAPPDATA%\Programs\AiNotes`），创建桌面 / 开始菜单快捷方式，可在「设置 → 应用」卸载且不删数据 |
 
-> 目录整理（2026-12-21 / 12-22 / 12-24）：旧版构建与 0.5.1 的免安装版 / 安装包已清理，v0.5.2 已由 v0.5.3 取代，工程内只保留当前版本的免安装绿色版。
+> 目录整理（2026-12-21 / 12-22 / 12-24）：旧版构建与 0.5.1 的免安装版 / 安装包已清理，v0.5.2 已由 v0.5.3 取代，工程内只保留当前版本的免安装绿色版与安装版。
 
 ## 结构
 
