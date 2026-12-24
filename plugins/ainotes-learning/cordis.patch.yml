@@ -1,0 +1,5 @@
+- insert:
+    - id: ainotes-learning
+      name: '@local/ainotes-learning'
+      config:
+        vaultRoot: 'C:/Users/DT-Liuxiangfei/Documents/MyFiles/WPSSyncdisk/AiNotes/demo-notes'

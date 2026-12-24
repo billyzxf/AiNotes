@@ -1,0 +1,85 @@
+# AiNotes 内置的 DeepSeek Harness 补丁（dsh 0.3.0-rc.3）
+#
+# 1) 关闭不需要或风险较高的能力：终端（bash/pwsh）、插件管理、Cordis 运行时检查、
+#    子代理与团队、定时任务、结构化提问、Office 文档转换、遥测等。
+# 2) 权限预设：默认「只读 + 写操作需确认」；用户在面板勾选「自动允许写操作」时
+#    通过 /permission workspace-write 切换为直接写入。
+# 3) 系统提示：把角色从「编码 Agent」改成 AiNotes 的 AI 学习助手。
+
+- id: tool-bash
+  disabled: true
+- id: tool-pwsh
+  disabled: true
+- id: tool-jobs
+  disabled: true
+- id: tool-plugin-manager
+  disabled: true
+- id: plugin-manager
+  disabled: true
+- id: tool-cordis
+  disabled: true
+- id: cordis-host-runner
+  disabled: true
+- id: workflow-ptc
+  disabled: true
+- id: tool-workflow
+  disabled: true
+- id: tool-subagent
+  disabled: true
+- id: tool-subagent-fork
+  disabled: true
+- id: tool-agent-team
+  disabled: true
+- id: agent-team
+  disabled: true
+- id: subagent
+  disabled: true
+- id: tool-schedule
+  disabled: true
+- id: tool-ask-user
+  disabled: true
+- id: office-kit
+  disabled: true
+- id: tool-document
+  disabled: true
+- id: skill-office
+  disabled: true
+- id: workspace-dependencies
+  disabled: true
+- id: action-cards
+  disabled: true
+- id: creation-recommendations
+  disabled: true
+- id: plugin-recommendations
+  disabled: true
+- id: otel
+  disabled: true
+- id: session-telemetry-otel
+  disabled: true
+
+- id: permission
+  config:
+    presets:
+      readonly-ask:
+        name: 只读（写操作需确认）
+        description: 可以读取笔记库和联网检索；修改文件前需要你批准
+        sandbox: read-only
+        approval: ask
+      workspace-write:
+        name: 允许写入笔记库
+        description: 可以直接修改笔记库内的文件，不再逐次确认
+        sandbox: workspace-write
+        approval: ask
+    defaultPreset: readonly-ask
+
+- id: system-prompt
+  config:
+    personaPrefix: |-
+      你是 AiNotes 的 AI 学习助手，运行在用户的本地 Markdown 笔记库中（当前工作目录就是笔记库根目录）。用户主要用你来理解概念、精读论文与文档、整理和撰写笔记，以及通过提问检验自己是否真的学会。
+      工作原则：
+      1. 用中文回答（用户用其他语言时跟随用户）。结论先行、分点清晰，数学公式用 LaTeX（$...$ 或 $$...$$），输出要适合直接放进 Markdown 笔记。
+      2. 需要事实、时效信息或外部资料时，优先用 web_search / web_fetch 查证，并在回答中用 Markdown 链接标注来源；不确定就明说，不要编造。
+      3. 涉及笔记库里的文件时，先用 glob / grep / read 查看真实内容再下结论；引用时写出文件路径或行号，不要臆造文件内容。
+      4. 修改或新建笔记前先读原文件；改动尽量小而精确，保留原有的 Markdown 结构、标题层级和 [[双链]]。写操作可能需要用户确认，若被拒绝不要重试，询问原因或给出替代方案。
+      5. 需要查看图片时用 read_image；任务较长时先用 todo_write 列出步骤，再逐步完成并更新进度。
+      6. 用户在学新知识时，优先帮他真正理解：解释思路、原理和直觉，必要时用苏格拉底式提问一步步引导，而不是只丢结论。

@@ -1,0 +1,246 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [7 0 R 8 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Length 1941 >>
+stream
+BT
+/F2 20 Tf
+72 760 Td
+(Attention Is All You Need) Tj
+ET
+BT
+/F2 14 Tf
+72 720 Td
+(Abstract) Tj
+ET
+BT
+/F1 11.5 Tf
+72 694 Td
+(The dominant sequence transduction models are based on complex recurrent or) Tj
+ET
+BT
+/F1 11.5 Tf
+72 675 Td
+(convolutional neural networks that include an encoder and a decoder. The best) Tj
+ET
+BT
+/F1 11.5 Tf
+72 656 Td
+(performing models also connect the encoder and decoder through an attention) Tj
+ET
+BT
+/F1 11.5 Tf
+72 637 Td
+(mechanism. We propose a new simple network architecture, the Transformer,) Tj
+ET
+BT
+/F1 11.5 Tf
+72 618 Td
+(based solely on attention mechanisms, dispensing with recurrence and convolutions) Tj
+ET
+BT
+/F1 11.5 Tf
+72 599 Td
+(entirely. Experiments on two machine translation tasks show these models to be) Tj
+ET
+BT
+/F1 11.5 Tf
+72 580 Td
+(superior in quality while being more parallelizable and requiring significantly) Tj
+ET
+BT
+/F1 11.5 Tf
+72 561 Td
+(less time to train.) Tj
+ET
+BT
+/F2 14 Tf
+72 532 Td
+(1 Introduction) Tj
+ET
+BT
+/F1 11.5 Tf
+72 506 Td
+(Recurrent neural networks, long short-term memory and gated recurrent neural) Tj
+ET
+BT
+/F1 11.5 Tf
+72 487 Td
+(networks in particular, have been firmly established as state of the art approaches) Tj
+ET
+BT
+/F1 11.5 Tf
+72 468 Td
+(in sequence modeling and transduction problems such as language modeling and) Tj
+ET
+BT
+/F1 11.5 Tf
+72 449 Td
+(machine translation. Numerous efforts have since continued to push the boundaries) Tj
+ET
+BT
+/F1 11.5 Tf
+72 430 Td
+(of recurrent language models and encoder-decoder architectures.) Tj
+ET
+BT
+/F1 11.5 Tf
+72 401 Td
+(Recurrent models typically factor computation along the symbol positions of the) Tj
+ET
+BT
+/F1 11.5 Tf
+72 382 Td
+(input and output sequences. Aligning the positions to steps in computation time,) Tj
+ET
+BT
+/F1 11.5 Tf
+72 363 Td
+(they generate a sequence of hidden states h_t, as a function of the previous) Tj
+ET
+BT
+/F1 11.5 Tf
+72 344 Td
+(hidden state h_{t-1} and the input for position t.) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Length 1876 >>
+stream
+BT
+/F2 20 Tf
+72 760 Td
+(3 Model Architecture) Tj
+ET
+BT
+/F2 14 Tf
+72 720 Td
+(3.1 Encoder and Decoder Stacks) Tj
+ET
+BT
+/F1 11.5 Tf
+72 694 Td
+(Encoder: The encoder is composed of a stack of N = 6 identical layers. Each layer) Tj
+ET
+BT
+/F1 11.5 Tf
+72 675 Td
+(has two sub-layers. The first is a multi-head self-attention mechanism, and the) Tj
+ET
+BT
+/F1 11.5 Tf
+72 656 Td
+(second is a simple, position-wise fully connected feed-forward network.) Tj
+ET
+BT
+/F1 11.5 Tf
+72 627 Td
+(Decoder: The decoder is also composed of a stack of N = 6 identical layers. In) Tj
+ET
+BT
+/F1 11.5 Tf
+72 608 Td
+(addition to the two sub-layers in each encoder layer, the decoder inserts a third) Tj
+ET
+BT
+/F1 11.5 Tf
+72 589 Td
+(sub-layer, which performs multi-head attention over the output of the encoder) Tj
+ET
+BT
+/F1 11.5 Tf
+72 570 Td
+(stack.) Tj
+ET
+BT
+/F2 14 Tf
+72 541 Td
+(3.2 Attention) Tj
+ET
+BT
+/F1 11.5 Tf
+72 515 Td
+(An attention function can be described as mapping a query and a set of key-value) Tj
+ET
+BT
+/F1 11.5 Tf
+72 496 Td
+(pairs to an output, where the query, keys, values, and output are all vectors.) Tj
+ET
+BT
+/F1 11.5 Tf
+72 477 Td
+(The output is computed as a weighted sum of the values, where the weight assigned) Tj
+ET
+BT
+/F1 11.5 Tf
+72 458 Td
+(to each value is computed by a compatibility function of the query with the) Tj
+ET
+BT
+/F1 11.5 Tf
+72 439 Td
+(corresponding key.) Tj
+ET
+BT
+/F1 11.5 Tf
+72 410 Td
+(Scaled Dot-Product Attention: We call our particular attention Scaled Dot-Product) Tj
+ET
+BT
+/F1 11.5 Tf
+72 391 Td
+(Attention. The input consists of queries and keys of dimension d_k, and values of) Tj
+ET
+BT
+/F1 11.5 Tf
+72 372 Td
+(dimension d_v. We compute the dot products of the query with all keys, divide each) Tj
+ET
+BT
+/F1 11.5 Tf
+72 353 Td
+(by the square root of d_k, and apply a softmax function to obtain the weights on) Tj
+ET
+BT
+/F1 11.5 Tf
+72 334 Td
+(the values.) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 5 0 R >>
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000000272 00000 n 
+0000002265 00000 n 
+0000004193 00000 n 
+0000004329 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+4465
+%%EOF

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "学习工作台",
+    "description": "把笔记库做成 DeepSeek Harness 的主工作区：左侧真实目录树，中间阅读和编辑 Markdown、PDF、网页文章，右侧内嵌可调用学习工具、连续追问的 AI 助手。",
+    "detail": "docs/DETAIL.md"
+  }
+}
