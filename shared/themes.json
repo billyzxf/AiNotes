@@ -1,0 +1,11 @@
+{
+  "default": "white",
+  "themes": [
+    { "key": "white", "label": "素白", "desc": "纯净白底 + 亮蓝强调，对比清爽（默认）" },
+    { "key": "paper", "label": "暖纸", "desc": "米白纸感底色，适合长时间阅读" },
+    { "key": "mint", "label": "护眼绿", "desc": "淡绿底色，柔和不刺眼" },
+    { "key": "sky", "label": "天青", "desc": "浅蓝白底，清透安静" },
+    { "key": "rose", "label": "樱粉", "desc": "浅粉白底，温和细腻" },
+    { "key": "slate", "label": "青灰", "desc": "冷灰白底，克制中性" }
+  ]
+}

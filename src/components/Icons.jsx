@@ -157,3 +157,12 @@ export const SettingsIcon = () => (
     <path d="M8 1.9v1.4M8 12.7v1.4M1.9 8h1.4M12.7 8h1.4M3.7 3.7l1 1M11.3 11.3l1 1M12.3 3.7l-1 1M4.7 11.3l-1 1" strokeLinecap="round" />
   </svg>
 )
+
+export const ThemeIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+    <path d="M8 2.1a5.9 5.9 0 1 0 0 11.8c.9 0 1.5-.6 1.5-1.4 0-.4-.15-.7-.4-1-.24-.28-.38-.55-.38-.9 0-.8.66-1.45 1.48-1.45h1.15c1.3 0 2.35-1.02 2.35-2.3C13.7 4.2 11.1 2.1 8 2.1Z" strokeLinejoin="round" />
+    <circle cx="5.2" cy="7.4" r=".78" fill="currentColor" stroke="none" />
+    <circle cx="7.4" cy="4.9" r=".78" fill="currentColor" stroke="none" />
+    <circle cx="10.4" cy="5.4" r=".78" fill="currentColor" stroke="none" />
+  </svg>
+)

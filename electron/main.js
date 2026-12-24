@@ -1717,6 +1717,7 @@ function send(channel, payload) {
 
 /* 这些配置项变化时重建菜单，让勾选 / 单选 / 当前值跟着界面状态走 */
 const MENU_STATE_KEYS = [
+  'theme',
   'mode',
   'fontSize',
   'codeZoom',
@@ -1783,6 +1784,7 @@ function buildMenu() {
       dockOpen: cfg.dockOpen,
       dockTab: cfg.dockTab,
       searchEngine: cfg.webSearchEngine,
+      theme: cfg.theme,
       hasRoot: Boolean(currentRoot),
     },
     send,

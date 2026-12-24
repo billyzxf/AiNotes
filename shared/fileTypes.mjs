@@ -97,6 +97,15 @@ export const TEXT_EXT = new Set([
   '.gql',
   '.cmake',
   '.gradle',
+  /* Godot 引擎文本文件：脚本、场景、资源、项目配置、着色器、导入元数据 */
+  '.gd',
+  '.tscn',
+  '.tres',
+  '.escn',
+  '.godot',
+  '.import',
+  '.gdshader',
+  '.gdshaderinc',
 ])
 
 /** 没有后缀但有固定名字的文本文件（小写比较） */
@@ -175,6 +184,14 @@ const LANG_BY_EXT = {
   '.mdx': 'markdown',
   '.graphql': 'graphql',
   '.gql': 'graphql',
+  '.gd': 'gdscript',
+  '.gdshader': 'gdscript',
+  '.gdshaderinc': 'gdscript',
+  '.tscn': 'tscn',
+  '.tres': 'tscn',
+  '.escn': 'tscn',
+  '.import': 'ini',
+  '.godot': 'ini',
 }
 
 const LANG_BY_NAME = {
@@ -234,6 +251,8 @@ export function kindLabelOfPath(p) {
   if (kind === 'code') {
     const lang = languageOfPath(p)
     if (!lang || lang === 'ini') return ext && ext !== '.txt' ? `${label} 文件` : '纯文本'
+    if (lang === 'gdscript') return `${label} · GDScript`
+    if (lang === 'tscn') return `${label} · Godot 场景`
     return `${label} · ${lang}`
   }
   return `${label} 文件`

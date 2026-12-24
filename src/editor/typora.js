@@ -1,7 +1,7 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { StateField } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view'
-import { BulletWidget, ImageWidget, RuleWidget, TableWidget, TaskWidget } from './widgets.js'
+import { BulletWidget, ImageWidget, RuleWidget, TableWidget, TaskWidget, bulletLevel } from './widgets.js'
 import { resolveLang, tokenizeCode } from '../lib/codeHighlight.js'
 import { splitFrontmatter } from '../../shared/semantics.mjs'
 
@@ -54,6 +54,20 @@ function addCodeHighlight(state, node, decos) {
       from = segEnd + 1
     }
   }
+}
+
+/* 列表层级：沿语法树往上数包着这个 ListMark 的 BulletList / OrderedList。
+   一级列表 depth=1，二级=2……四级及以上循环回 1/2/3（符号与颜色都按循环后的层级走）。 */
+function nestedListDepth(node) {
+  let depth = 0
+  for (let cur = node?.node?.parent; cur; cur = cur.parent) {
+    if (cur.name === 'BulletList' || cur.name === 'OrderedList') depth++
+  }
+  return Math.max(1, depth)
+}
+
+function listLevelOf(node) {
+  return bulletLevel(nestedListDepth(node))
 }
 
 /**
@@ -191,13 +205,18 @@ function buildDecorations(view) {
       case 'ListMark': {
         if (touchesActive(node.from, node.to)) return undefined
         const raw = state.doc.sliceString(node.from, node.to)
+        const level = listLevelOf(node)
         // 任务列表里的小圆点会和复选框重复，交给复选框
         if (/^[-*+]$/.test(raw)) {
           const peek = state.doc.sliceString(node.to, Math.min(node.to + 6, state.doc.length))
           if (/^\s*\[[ xX]\]/.test(peek)) hide(node.from, node.to)
-          else decos.push(Decoration.replace({ widget: new BulletWidget() }).range(node.from, node.to))
+          else {
+            decos.push(
+              Decoration.replace({ widget: new BulletWidget(level) }).range(node.from, node.to),
+            )
+          }
         } else {
-          mark(node.from, node.to, 'cm-wys-ordermark')
+          mark(node.from, node.to, `cm-wys-ordermark cm-wys-ordermark-${bulletLevel(level)}`)
         }
         return undefined
       }
@@ -500,11 +519,20 @@ export const typoraTheme = EditorView.theme({
   },
 
   '.cm-wys-bullet': {
-    color: 'var(--accent)',
     fontWeight: '700',
     paddingRight: '0.35em',
+    minWidth: '1em',
+    display: 'inline-block',
+    textAlign: 'center',
   },
-  '.cm-wys-ordermark': { color: 'var(--accent)', fontWeight: '600' },
+  /* 一级实心圆点、二级空心圆、三级方块：形状区分 + 颜色区分（见 styles.css 的 --list-l1..l3） */
+  '.cm-wys-bullet-1': { color: 'var(--list-l1, var(--accent))' },
+  '.cm-wys-bullet-2': { color: 'var(--list-l2, var(--accent))' },
+  '.cm-wys-bullet-3': { color: 'var(--list-l3, var(--accent))' },
+  '.cm-wys-ordermark': { fontWeight: '600' },
+  '.cm-wys-ordermark-1': { color: 'var(--list-l1, var(--accent))' },
+  '.cm-wys-ordermark-2': { color: 'var(--list-l2, var(--accent))' },
+  '.cm-wys-ordermark-3': { color: 'var(--list-l3, var(--accent))' },
 
   '.cm-wys-quote': {
     borderLeft: '3px solid var(--border-strong)',
@@ -581,7 +609,7 @@ export const typoraTheme = EditorView.theme({
     overflow: 'hidden',
   },
   '.cm-wys-table th': {
-    background: '#f7f8fa',
+    background: 'var(--table-head-bg, #f7f8fa)',
     fontWeight: '650',
     textAlign: 'left',
     padding: '7px 12px',
@@ -596,7 +624,7 @@ export const typoraTheme = EditorView.theme({
     lineHeight: '1.7',
   },
   '.cm-wys-table tr:last-child td': { borderBottom: 'none' },
-  '.cm-wys-table tbody tr:hover': { background: '#fafbfc' },
+  '.cm-wys-table tbody tr:hover': { background: 'var(--table-row-hover, #fafbfc)' },
   '.cm-wys-table code': {
     fontFamily: 'var(--mono)',
     fontSize: '0.88em',
@@ -629,7 +657,7 @@ export const typoraTheme = EditorView.theme({
   '.cm-wys-frontmatter-chip': {
     padding: '1px 7px',
     borderRadius: '10px',
-    background: '#fff',
+    background: 'var(--chip-bg, #fff)',
     border: '1px solid var(--border)',
     color: 'var(--text-dim)',
     maxWidth: '260px',

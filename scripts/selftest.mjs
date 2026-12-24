@@ -79,6 +79,8 @@ fs.writeFileSync(
     "export * as model from '../src/ai/model.js'",
     "export * as web from '../src/ai/web.js'",
     "export * as zoom from '../shared/zoom.mjs'",
+    "export * as themes from '../shared/themes.mjs'",
+    "export * as widgets from '../src/editor/widgets.js'",
     "export { EditorState } from '@codemirror/state'",
   ].join('\n'),
 )
@@ -92,7 +94,7 @@ await build({
 })
 
 const mod = await import(pathToFileURL(path.join(outDir, 'bundle.mjs')).href)
-const { grounding, actions, proposals, anchors, vaultIndex, semantics, markdownMath, mathRender, htmlRender, pdfNotes, codeHighlight, imageSave, imagePaste, editorCommands, pdfAi, pdfEmbed, fileTypes, agentPrompt, aiUsage, sessions, model, web, zoom, EditorState } = mod
+const { grounding, actions, proposals, anchors, vaultIndex, semantics, markdownMath, mathRender, htmlRender, pdfNotes, codeHighlight, imageSave, imagePaste, editorCommands, pdfAi, pdfEmbed, fileTypes, agentPrompt, aiUsage, sessions, model, web, zoom, themes, widgets, EditorState } = mod
 const dshEvents = require(path.join(root, 'electron', 'dshEvents.js'))
 const dshRuntime = require(path.join(root, 'electron', 'dsh.js'))
 const localSearch = require(path.join(root, 'electron', 'localSearch.js'))
@@ -600,6 +602,60 @@ const appMenu = require(path.join(root, 'electron', 'menu.js'))
 }
 
 /* ------------------------------------------------------------------ */
+/* 样式表主题约定：主题变量齐全、代码高亮/列表按变量走、无深色主题        */
+/* ------------------------------------------------------------------ */
+{
+  const css = fs.readFileSync(path.join(root, 'src/styles.css'), 'utf8')
+  const themeLib = require(path.join(root, 'shared/themes.json'))
+  const needVars = [
+    '--bg', '--bg-sidebar', '--bg-hover', '--bg-active', '--border', '--border-strong',
+    '--text', '--text-strong', '--text-dim', '--text-faint', '--accent', '--accent-dim',
+    '--accent-soft', '--selection', '--code-bg', '--code-fg', '--code-block-bg',
+    '--list-l1', '--list-l2', '--list-l3',
+    '--hl-kw', '--hl-control', '--hl-type', '--hl-fn', '--hl-const', '--hl-var',
+    '--hl-str', '--hl-comment', '--hl-builtin', '--hl-tag', '--hl-attr', '--hl-meta', '--hl-operator',
+  ].filter((v) => v !== '--hl-operator')
+  check('默认主题 :root 变量齐全', needVars.every((v) => new RegExp(`\\${v}\\s*:`).test(css)))
+  const themeBlocks = [...css.replace(/\r\n/g, '\n').matchAll(/\[data-theme='([a-z]+)'\]\s*\{([\s\S]*?)\n\}/g)].map((m) => ({ key: m[1], body: m[2] }))
+  check('每个主题都有独立的变量块（默认主题 white 由 :root 承担）', themeLib.themes.every((t) => t.key === themeLib.default || themeBlocks.some((b) => b.key === t.key)), themeBlocks.map((b) => b.key).join(','))
+  const coreVars = ['--bg', '--bg-sidebar', '--text', '--accent', '--code-block-bg', '--list-l1', '--list-l2', '--list-l3', '--hl-kw', '--hl-type', '--hl-fn', '--hl-str', '--hl-comment']
+  check(
+    '每个主题都覆盖了底色 / 强调 / 列表 / 代码高亮变量',
+    themeBlocks.every((b) => coreVars.every((v) => b.body.includes(`${v}:`))),
+    themeBlocks.filter((b) => !coreVars.every((v) => b.body.includes(`${v}:`))).map((b) => b.key).join(','),
+  )
+  check('主题都是浅色（主背景亮度足够）', themeBlocks.every((b) => {
+    const m = /--bg:\s*#([0-9a-f]{6})/i.exec(b.body)
+    if (!m) return false
+    const n = parseInt(m[1], 16)
+    const lum = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)
+    return lum >= 230
+  }), themeBlocks.map((b) => b.key).join(','))
+  check('代码高亮颜色走 --hl-* 变量', /\.cm-hl-kw\s*\{[^}]*var\(--hl-kw\)/.test(css) && /\.cm-hl-comment\s*\{[^}]*var\(--hl-comment\)/.test(css))
+  const typoraSrc = fs.readFileSync(path.join(root, 'src/editor/typora.js'), 'utf8')
+  check('列表层级配色走 --list-l* 变量', typoraSrc.includes("var(--list-l2") && /\.md-body ul ul\s*\{[^}]*circle/.test(css))
+  check('所见即所得列表按嵌套层级给类名', typoraSrc.includes('cm-wys-ordermark-${') && typoraSrc.includes('nestedListDepth') && typoraSrc.includes('new BulletWidget(level)'))
+}
+
+/* ------------------------------------------------------------------ */
+/* 列表层级：Typora 风格符号 • / ◦ / ▪（四级起循环）                     */
+/* ------------------------------------------------------------------ */
+{
+  equal('无序列表符号序列', widgets.BULLET_CHARS, ['•', '◦', '▪'])
+  equal(
+    '列表层级循环：1→1 2→2 3→3 4→1 5→2 6→3',
+    [1, 2, 3, 4, 5, 6].map(widgets.bulletLevel),
+    [1, 2, 3, 1, 2, 3],
+  )
+  equal('层级非法值夹到 1', [0, -3, NaN, 'x'].map(widgets.bulletLevel), [1, 1, 1, 1])
+  const w1 = new widgets.BulletWidget(1)
+  const w2 = new widgets.BulletWidget(2)
+  const w3 = new widgets.BulletWidget(3)
+  const w4 = new widgets.BulletWidget(4)
+  check('BulletWidget 按层级记录符号层级且可比较', w1.level === 1 && w2.level === 2 && w3.level === 3 && w4.level === 1 && !w1.eq(w2) && w1.eq(w4))
+}
+
+/* ------------------------------------------------------------------ */
 /* 代码块语法高亮                                                        */
 /* ------------------------------------------------------------------ */
 {
@@ -621,7 +677,7 @@ const appMenu = require(path.join(root, 'electron', 'menu.js'))
   check('python 能切出 token', spans.length > 5, `spans=${spans.length}`)
   const bucketAt = (from) => spans.find((s) => s.from <= from && from < s.to)?.bucket || ''
   check('def 是关键字', bucketAt(py.indexOf('def')) === 'kw')
-  check('return 是关键字', bucketAt(py.indexOf('return')) === 'kw')
+  check('return 是控制流关键字', ['kw', 'control'].includes(bucketAt(py.indexOf('return'))))
   check('注释整段是 comment', spans.some((s) => s.bucket === 'comment' && py.slice(s.from, s.to) === '# 注释'))
   check('字符串是 str', bucketAt(py.indexOf('"zero"')) === 'str')
   check('函数名是 fn', bucketAt(py.indexOf('add')) === 'fn')
@@ -633,7 +689,7 @@ const appMenu = require(path.join(root, 'electron', 'menu.js'))
 
   const sh = 'for f in *.md; do\n  echo "hi" # 尾注\ndone\n'
   const shSpans = codeHighlight.tokenizeCode(sh, 'bash')
-  check('bash 的 for 是关键字', shSpans.some((s) => s.bucket === 'kw' && sh.slice(s.from, s.to) === 'for'))
+  check('bash 的 for 是控制流关键字', shSpans.some((s) => ['kw', 'control'].includes(s.bucket) && sh.slice(s.from, s.to) === 'for'))
   check('bash 的注释能识别', shSpans.some((s) => s.bucket === 'comment' && sh.slice(s.from, s.to).includes('尾注')))
   equal('未知语言直接返回空', codeHighlight.tokenizeCode(sh, 'unknown-lang'), [])
   equal('空输入安全', codeHighlight.tokenizeCode('', 'python'), [])
@@ -642,6 +698,53 @@ const appMenu = require(path.join(root, 'electron', 'menu.js'))
   check('highlightToHtml 转义尖括号与 &', html.includes('&lt;') && html.includes('&amp;') && !html.includes('<b>'), html)
   check('highlightToHtml 带 cm-hl 类名', html.includes('cm-hl-'), html)
   equal('无法识别的语言 highlightToHtml 返回空串', codeHighlight.highlightToHtml('x = 1', 'text'), '')
+
+  // VS Code Light+ 风格调色桶：类名 type、控制流 control、变量 var、字面量 kw
+  const cls = 'class VanillaRNN:\n    def forward(self, x):\n        return None if x else True\n'
+  const clsSpans = codeHighlight.tokenizeCode(cls, 'python')
+  const clsAt = (needle) => {
+    const at = cls.indexOf(needle)
+    return clsSpans.find((s) => s.from <= at && at < s.to)?.bucket || ''
+  }
+  check('class 是关键字、类名是 type 桶', clsAt('class') === 'kw' && clsAt('VanillaRNN') === 'type')
+  check('def 是关键字、函数名是 fn 桶', clsAt('def') === 'kw' && clsAt('forward') === 'fn')
+  check('return / if / else 走控制流桶', clsAt('return') === 'control' && clsAt('if') === 'control' && clsAt('else') === 'control')
+  check('参数/变量走 var 桶', clsAt('self') === 'var' && clsAt('x)') === 'var')
+  check('True / None 是关键字桶', clsAt('True') === 'kw' && clsAt('None') === 'kw')
+  const numSpans = codeHighlight.tokenizeCode('x = 42\n', 'python')
+  check('数字走 const 桶', numSpans.some((s) => s.bucket === 'const' && 'x = 42'.slice(s.from, s.to) === '42'))
+
+  // Godot：GDScript 与 tscn
+  equal('识别 Godot 语言别名', ['gd', 'gdscript', 'godot', 'tscn', 'tres'].map(codeHighlight.resolveLang), ['gdscript', 'gdscript', 'gdscript', 'tscn', 'tscn'])
+  const gdSrc = 'extends Node2D\n\n@export var speed: float = 120.0\nconst MAX_HP := 100\n\nfunc _ready() -> void:\n\tif speed > 0:\n\t\tprint("hello")\n\t# 注释\n'
+  const gdSpans = codeHighlight.tokenizeCode(gdSrc, 'gdscript')
+  const gdAt = (needle) => {
+    const at = gdSrc.indexOf(needle)
+    return gdSpans.find((s) => s.from <= at && at < s.to)?.bucket || ''
+  }
+  check('gdscript 能切出 token', gdSpans.length > 8, `spans=${gdSpans.length}`)
+  check('gdscript extends/var/const 是关键字', gdAt('extends') === 'kw' && gdAt('var') === 'kw' && gdAt('const') === 'kw')
+  check('gdscript func 名走 fn 桶', gdAt('func') === 'kw' && gdAt('_ready') === 'fn')
+  check('gdscript 类型走 type 桶', gdAt('float') === 'type' && gdAt('void') === 'type' && gdAt('Vector2') === '' && gdAt('speed') === '')
+  check('gdscript if 走控制流桶', gdAt('if') === 'control')
+  check('gdscript @export 走 meta 桶', gdAt('@export') === 'meta')
+  check('gdscript print 是内置函数', gdAt('print') === 'builtin')
+  check('gdscript 字符串与注释', gdAt('"hello"') === 'str' && gdAt('# 注释') === 'comment')
+  check('gdscript 数字走 const 桶', gdSpans.some((s) => s.bucket === 'const' && gdSrc.slice(s.from, s.to) === '120.0'))
+
+  const tscnSrc = '[gd_scene load_steps=2 format=3]\n\n[ext_resource type="Script" path="res://player.gd" id="1_ab"]\n\n[node name="Player" type="CharacterBody2D"]\nposition = Vector2(10, 20)\nvisible = true ; 注释\nscript = ExtResource("1_ab")\n'
+  const tscnSpans = codeHighlight.tokenizeCode(tscnSrc, 'tscn')
+  const tscnAt = (needle) => {
+    const at = tscnSrc.indexOf(needle)
+    return tscnSpans.find((s) => s.from <= at && at < s.to)?.bucket || ''
+  }
+  check('tscn 段落头走 kw 桶', tscnAt('[gd_scene') === 'kw' && tscnAt('[node') === 'kw')
+  check('tscn 属性名走 attr 桶', tscnAt('load_steps') === 'attr' && tscnAt('position') === 'attr')
+  check('tscn 字符串走 str 桶', tscnAt('"Player"') === 'str' && tscnAt('res://player.gd') === 'str')
+  check('tscn 数字与布尔值', tscnAt('2') === 'const' && tscnAt('true') === 'kw')
+  check('tscn 资源类型走 type 桶', tscnAt('Vector2') === 'type' && tscnAt('ExtResource') === 'type')
+  check('tscn 分号注释走 comment 桶', tscnAt('; 注释') === 'comment')
+  check('tscn 不残留非法 token 重叠', tscnSpans.every((s, i) => s.to > s.from && (i === 0 || tscnSpans[i - 1].to <= s.from)))
 }
 
 /* ------------------------------------------------------------------ */
@@ -1216,6 +1319,28 @@ const appMenu = require(path.join(root, 'electron', 'menu.js'))
       (lang) => codeHighlight.resolveLang(lang) !== '',
     ),
   )
+  equal('Godot 文件判定与语言映射', [
+    ft.kindOfPath('scripts/player.gd'),
+    ft.kindOfPath('scenes/main.tscn'),
+    ft.kindOfPath('res/item.tres'),
+    ft.kindOfPath('project.godot'),
+    ft.kindOfPath('icon.svg.import'),
+    ft.kindOfPath('shaders/water.gdshader'),
+    ft.languageOfPath('scripts/player.gd'),
+    ft.languageOfPath('scenes/main.tscn'),
+    ft.languageOfPath('res/item.tres'),
+    ft.languageOfPath('project.godot'),
+    ft.languageOfPath('icon.svg.import'),
+    ft.languageOfPath('shaders/water.gdshader'),
+  ], ['code', 'code', 'code', 'code', 'code', 'code', 'gdscript', 'tscn', 'tscn', 'ini', 'ini', 'gdscript'])
+  equal('Godot 状态栏标签', [
+    ft.kindLabelOfPath('scripts/player.gd'),
+    ft.kindLabelOfPath('scenes/main.tscn'),
+  ], ['GD · GDScript', 'TSCN · Godot 场景'])
+  check(
+    'Godot 语言名能被高亮识别',
+    ['gdscript', 'tscn'].every((lang) => codeHighlight.resolveLang(lang) !== ''),
+  )
   equal('extOfPath 大小写与无后缀', [ft.extOfPath('A/B.PDF'), ft.extOfPath('README')], ['.pdf', ''])
   equal('kindLabelOfPath', [
     ft.kindLabelOfPath('a.png'),
@@ -1788,6 +1913,29 @@ const appMenu = require(path.join(root, 'electron', 'menu.js'))
     'open-image-settings',
     'about',
   ])
+
+  // 主题菜单（浅色多主题，含主题设置入口；不含深色主题）
+  const themeLib = require(path.join(root, 'shared', 'themes.json'))
+  equal('主题清单去重且都是浅色主题', [new Set(themeLib.themes.map((t) => t.key)).size, themeLib.themes.length, themeLib.themes.some((t) => /dark|black/i.test(t.key))], [themeLib.themes.length, 6, false])
+  const themeItems = (tpl.find((item) => item.label === '视图')?.submenu || []).find((item) => item.label === '主题')?.submenu || []
+  check('主题子菜单含全部主题与设置入口', themeLib.themes.every((t) => themeItems.some((it) => it.label === t.label && it.type === 'radio')) && themeItems.some((it) => it.label === '主题设置…'))
+  const paperItem = themeItems.find((it) => it.label === '暖纸')
+  const whiteItem = themeItems.find((it) => it.label === '素白')
+  actions.length = 0
+  paperItem.click()
+  themeItems.find((it) => it.label === '主题设置…').click()
+  equal('主题菜单点击发送 set-theme 与设置动作', actions, ['set-theme:paper', 'open-theme-settings'])
+  check('主题单选跟随配置', themeItems.some((it) => it.label === '素白' && it.type === 'radio' && it.checked === true) && paperItem.checked === false)
+  equal('菜单默认主题为 white', appMenu.normalizeState({}).theme, 'white')
+  equal('未知主题回退默认', appMenu.normalizeState({ theme: 'dark-mystery' }).theme, 'white')
+  equal('已知主题保留', appMenu.normalizeState({ theme: 'mint' }).theme, 'mint')
+  check(
+    'shared/themes 与主进程菜单主题一致',
+    themes.THEMES.map((t) => t.key).join(',') === themeLib.themes.map((t) => t.key).join(',') &&
+      themes.DEFAULT_THEME === themeLib.default &&
+      themes.normalizeTheme('nope') === 'white' &&
+      themes.themeLabel('sky') === '天青',
+  )
 
   const defaults = appMenu.normalizeState({})
   check(

@@ -1,7 +1,7 @@
 {
   "name": "ainotes",
   "productName": "AiNotes",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "private": true,
   "description": "AiNotes — 纯本地 Markdown 双模式笔记应用",
   "main": "electron/main.js",

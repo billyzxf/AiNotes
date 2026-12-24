@@ -96,15 +96,29 @@ export class RuleWidget extends WidgetType {
   }
 }
 
+/* 无序列表的无序符号：与 Typora 一致，一级实心圆点、二级空心圆、三级方块，四级起循环 */
+export const BULLET_CHARS = ['•', '◦', '▪']
+
+/** 列表嵌套层级 → 1/2/3（四级及以上循环回 1/2/3） */
+export function bulletLevel(level) {
+  const n = Math.max(1, Math.floor(Number(level) || 1))
+  return n > 3 ? ((n - 1) % 3) + 1 : n
+}
+
 export class BulletWidget extends WidgetType {
-  eq() {
-    return true
+  constructor(level = 1) {
+    super()
+    this.level = bulletLevel(level)
+  }
+
+  eq(other) {
+    return other.level === this.level
   }
 
   toDOM() {
     const span = document.createElement('span')
-    span.className = 'cm-wys-bullet'
-    span.textContent = '•'
+    span.className = `cm-wys-bullet cm-wys-bullet-${this.level}`
+    span.textContent = BULLET_CHARS[this.level - 1]
     return span
   }
 

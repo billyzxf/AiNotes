@@ -2,40 +2,47 @@ import hljs from 'highlight.js/lib/common'
 
 /**
  * 代码块语法高亮：用 highlight.js（common 语言集：Python / Bash / JS / TS / C / C++ /
- * Java / Go / Rust / SQL / JSON / YAML / Markdown / HTML(XML) / CSS 等 37 种常用语言）。
+ * Java / Go / Rust / SQL / JSON / YAML / Markdown / HTML(XML) / CSS 等 36 种常用语言）。
+ * 额外注册了两个 Godot 语言：gdscript（.gd）与 tscn（.tscn / .tres，INI 风格场景文本），共 38 种。
  *
  * 不直接吐 HTML 给编辑器：编辑器里的代码块是活文本（可编辑），所以这里把高亮结果
- * 拆成「字符区间 + 调色桶」的 span 列表，由 typora.js 转成 CodeMirror 的 mark 装饰。
+ * 拆成「字符区间 + 调色桶」的 span 列表，由 typora.js / cm.js 转成 CodeMirror 的 mark 装饰。
  * AI 回复里的代码块用 highlightToHtml() 直接生成 HTML 片段（同样先转义再拼，安全）。
+ *
+ * 调色桶与具体颜色分开：桶名定义在这里，颜色是 styles.css 里的 --hl-* CSS 变量
+ * （默认「素白」主题对齐 VS Code Light+：关键字蓝、类名青、函数棕黄、字符串红棕、注释绿），
+ * 切换主题时颜色跟着主题变量走，不用改任何高亮逻辑。
  */
 
-/* hljs 的 token 类名 → 调色桶（对应 Typora GitHub 浅色主题的几组颜色，见 typoraTheme） */
+/* hljs 的 token 类名 → 调色桶（对应 styles.css 里的 --hl-* 变量） */
 const BUCKET_BY_TOKEN = {
   keyword: 'kw',
+  control: 'control',
   doctag: 'kw',
-  type: 'kw',
   'template-tag': 'kw',
   'template-variable': 'kw',
-  'variable.language_': 'kw',
+  type: 'type',
   title: 'fn',
-  section: 'fn',
-  attr: 'const',
-  attribute: 'const',
-  literal: 'const',
-  meta: 'const',
+  section: 'attr',
+  attr: 'attr',
+  attribute: 'attr',
+  literal: 'kw',
+  meta: 'meta',
   number: 'const',
-  operator: 'const',
-  variable: 'const',
-  property: 'const',
-  'selector-attr': 'const',
-  'selector-class': 'const',
-  'selector-id': 'const',
+  operator: 'op',
+  variable: 'var',
+  property: 'var',
+  params: 'var',
+  'variable.language_': 'var',
+  'selector-attr': 'attr',
+  'selector-class': 'type',
+  'selector-id': 'fn',
   regexp: 'str',
   string: 'str',
   link: 'str',
   'char.escape_': 'str',
   built_in: 'builtin',
-  symbol: 'builtin',
+  symbol: 'const',
   bullet: 'builtin',
   comment: 'comment',
   code: 'comment',
@@ -51,7 +58,91 @@ const BUCKET_BY_TOKEN = {
   strong: 'strong',
 }
 
+/* 控制流关键字（if / for / return / in …）单独走紫色桶，和 VS Code Light+ 一致 */
+const CONTROL_RE =
+  /^(?:if|elif|else|for|while|match|when|break|continue|pass|return|try|except|finally|raise|with|yield|await|defer|in|is|as|not|and|or|do|then|fi|done|esac|case|switch|default|loop|until|unless|throw|catch|select|foreach)$/
+
 const PLAIN_LANGS = new Set(['text', 'txt', 'plain', 'plaintext', 'none'])
+
+/* ------------------------------------------------------------------ */
+/* Godot 语言定义（highlight.js common 里没有 gdscript / tscn）          */
+/* ------------------------------------------------------------------ */
+function gdscript(hljs) {
+  const TYPES =
+    /\b(?:bool|int|float|String|StringName|Vector2|Vector2i|Vector3|Vector3i|Vector4|Vector4i|Rect2|Rect2i|Transform2D|Transform3D|Plane|Quaternion|AABB|Basis|Projection|Color|NodePath|RID|Object|Callable|Signal|Dictionary|Array|Packed[A-Za-z0-9]*Array|Variant|void)\b/
+  const STRING_MODES = [
+    { className: 'string', begin: /r?"""/, end: /"""/, contains: [hljs.BACKSLASH_ESCAPE] },
+    { className: 'string', begin: /r?'''/, end: /'''/, contains: [hljs.BACKSLASH_ESCAPE] },
+    {
+      className: 'string',
+      begin: /r?"/,
+      end: /"/,
+      illegal: /\n/,
+      contains: [hljs.BACKSLASH_ESCAPE],
+    },
+    {
+      className: 'string',
+      begin: /r?'/,
+      end: /'/,
+      illegal: /\n/,
+      contains: [hljs.BACKSLASH_ESCAPE],
+    },
+  ]
+  return {
+    name: 'GDScript',
+    aliases: ['gd'],
+    case_insensitive: false,
+    keywords: {
+      keyword:
+        'func class class_name extends var const enum signal static breakpoint preload load assert setget onready export tool public private async',
+      control:
+        'if elif else for while match when break continue pass return in is as not and or yield await defer',
+      literal: 'true false null PI TAU INF NAN',
+      built_in:
+        'print printerr printraw prints printt print_debug push_error push_warning str len range abs min max clamp clampf clampi lerp lerp_angle move_toward sqrt pow floor ceil round sign sin cos tan deg_to_rad rad_to_deg is_instance_valid typeof weakref',
+    },
+    contains: [
+      hljs.HASH_COMMENT_MODE,
+      ...STRING_MODES,
+      hljs.C_NUMBER_MODE,
+      { className: 'meta', begin: /@[A-Za-z_]\w*/ },
+      {
+        begin: [/\b(?:func|signal)\b/, /\s+/, /[A-Za-z_]\w*/],
+        beginScope: { 1: 'keyword', 3: 'title.function' },
+      },
+      {
+        begin: [/\b(?:class_name|class)\b/, /\s+/, /[A-Za-z_]\w*/],
+        beginScope: { 1: 'keyword', 3: 'title.class_' },
+      },
+      { className: 'variable', begin: /\$(?:"[^"]*"|[A-Za-z_]\w*(?:\/[A-Za-z_]\w*)*)|%[A-Za-z_]\w*/ },
+      { className: 'type', begin: TYPES },
+    ],
+  }
+}
+
+function tscn(hljs) {
+  const TYPES =
+    /\b(?:Vector[234]i?|Rect2i?|Transform[23]D|Plane|Quaternion|AABB|Basis|Projection|Color|NodePath|RID|Object|Callable|Signal|StringName|Dictionary|Array|Packed[A-Za-z0-9]*Array|ExtResource|SubResource|Variant)\b/
+  return {
+    name: 'Godot Scene',
+    aliases: ['godot', 'tres', 'escn'],
+    case_insensitive: false,
+    contains: [
+      { className: 'comment', begin: /;/, end: /$/ },
+      { className: 'comment', begin: /#/, end: /$/ },
+      { className: 'keyword', begin: /^\[[A-Za-z_]+/ },
+      { className: 'attr', begin: /[A-Za-z_][\w\-./]*(?=[ \t]*=)/ },
+      { className: 'string', begin: /"/, end: /"/, contains: [hljs.BACKSLASH_ESCAPE] },
+      { className: 'string', begin: /&"/, end: /"/, contains: [hljs.BACKSLASH_ESCAPE] },
+      hljs.C_NUMBER_MODE,
+      { className: 'type', begin: TYPES },
+      { className: 'literal', begin: /\b(?:true|false|null|inf|nan)\b/ },
+    ],
+  }
+}
+
+if (!hljs.getLanguage('gdscript')) hljs.registerLanguage('gdscript', gdscript)
+if (!hljs.getLanguage('tscn')) hljs.registerLanguage('tscn', tscn)
 
 /** 某些语言在 hljs 里没有内置别名，补几条最常写的 */
 const EXTRA_ALIASES = {
@@ -94,6 +185,12 @@ const EXTRA_ALIASES = {
   pwsh: 'powershell',
   bat: 'dos',
   cmd: 'dos',
+  gd: 'gdscript',
+  gdscript: 'gdscript',
+  godot: 'gdscript',
+  tscn: 'tscn',
+  tres: 'tscn',
+  escn: 'tscn',
 }
 
 /** 把代码块围栏上的语言标识（```python、```py、```{.js}）规整成 hljs 认识的名字；不认识返回 '' */
@@ -137,6 +234,9 @@ function escapeHtml(text) {
 }
 
 function bucketOf(classes) {
+  // hljs 的类名 token 是「hljs-title class_」/「hljs-title function_」，
+  // 类名归到 type（青色），函数名归到 fn（棕黄）
+  if (classes.some((c) => /^class_+$/.test(c))) return 'type'
   for (let i = classes.length - 1; i >= 0; i--) {
     const cls = classes[i]
     if (!cls.startsWith('hljs-')) continue
@@ -170,6 +270,7 @@ function flatten(html, codeLength) {
         break
       }
     }
+    if ((bucket === 'kw' || bucket === 'control') && CONTROL_RE.test(text)) bucket = 'control'
     if (bucket) {
       const last = spans[spans.length - 1]
       if (last && last.bucket === bucket && last.to === pos) last.to += text.length

@@ -8,6 +8,7 @@ import SearchModal from './components/SearchModal.jsx'
 import RightDock from './components/RightDock.jsx'
 import AiSettings from './components/AiSettings.jsx'
 import ImageSettings from './components/ImageSettings.jsx'
+import ThemeSettings from './components/ThemeSettings.jsx'
 import LinksPanel from './components/LinksPanel.jsx'
 import PdfViewer from './components/PdfViewer.jsx'
 import ImagePreview from './components/ImagePreview.jsx'
@@ -21,6 +22,7 @@ import { useWebBrowser } from './browser/useWebBrowser.js'
 import { SEARCH_ENGINES, displayUrl, pageKey } from './ai/web.js'
 import ZoomControls from './components/ZoomControls.jsx'
 import { clampZoom, stepZoom } from '../shared/zoom.mjs'
+import { DEFAULT_THEME, THEMES, normalizeTheme } from '../shared/themes.mjs'
 import {
   BookIcon,
   FolderPlusIcon,
@@ -33,6 +35,7 @@ import {
   SettingsIcon,
   SidebarIcon,
   SourceModeIcon,
+  ThemeIcon,
 } from './components/Icons.jsx'
 import { EDIT_ACTIONS, buildChatMessages, buildEditMessages, cleanModelText } from './ai/actions.js'
 import { verifyQuotes } from './ai/grounding.js'
@@ -165,6 +168,7 @@ export default function App() {
   const [savedContent, setSavedContent] = useState('')
   const [saveState, setSaveState] = useState('idle')
   const [mode, setMode] = useState('wysiwyg')
+  const [theme, setTheme] = useState(DEFAULT_THEME)
   const [htmlView, setHtmlView] = useState('preview')
   const [fontSize, setFontSize] = useState(16)
   const [outline, setOutline] = useState([])
@@ -224,6 +228,7 @@ export default function App() {
   const [aiSettings, setAiSettings] = useState(null)
   const [showAiSettings, setShowAiSettings] = useState(false)
   const [showImageSettings, setShowImageSettings] = useState(false)
+  const [showThemeSettings, setShowThemeSettings] = useState(false)
   const [proposals, setProposals] = useState([])
 
   /* 笔记库语义 */
@@ -253,6 +258,22 @@ export default function App() {
     proposalsRef.current = proposals
   }, [proposals])
 
+  /* 主题：挂到 <html data-theme="...">，styles.css 里 [data-theme='x'] 覆盖 CSS 变量 */
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-theme', normalizeTheme(theme))
+    }
+  }, [theme])
+
+  const changeTheme = useCallback(
+    (key) => {
+      const next = normalizeTheme(key)
+      setTheme(next)
+      api?.setConfig?.({ theme: next })
+    },
+    [],
+  )
+
   const notify = useCallback((message, type = 'info') => {
     setToast({ message, type })
     if (toastTimer.current) clearTimeout(toastTimer.current)
@@ -261,7 +282,13 @@ export default function App() {
 
   /* 内嵌浏览器：网页视图的显示/隐藏与模态框互斥（原生视图会盖住 DOM 弹窗） */
   const webVisible =
-    browserActive && !showAiSettings && !showImageSettings && !showQuickOpen && !showSearch && !menu
+    browserActive &&
+    !showAiSettings &&
+    !showImageSettings &&
+    !showThemeSettings &&
+    !showQuickOpen &&
+    !showSearch &&
+    !menu
   const webAskSeq = useRef(0)
   const handleWebAsk = useCallback(({ action, text }) => {
     setAgentPanelOpen(true)
@@ -285,6 +312,7 @@ export default function App() {
         const config = await api.getConfig()
         if (!alive) return
         if (config.mode === 'source' || config.mode === 'wysiwyg') setMode(config.mode)
+        if (config.theme) setTheme(normalizeTheme(config.theme))
         if (typeof config.fontSize === 'number') setFontSize(config.fontSize)
         if (config.dockOpen === false) setDockOpen(false)
         if (config.sidebarOpen === false) setSidebarOpen(false)
@@ -1359,6 +1387,10 @@ export default function App() {
           .catch((err) => notify(`切换引擎失败：${err?.message || err}`, 'error'))
         return
       }
+      if (text.startsWith('set-theme:')) {
+        changeTheme(text.slice('set-theme:'.length))
+        return
+      }
       if (text.startsWith('set-sidebar-tab:')) {
         const tab = text.slice('set-sidebar-tab:'.length)
         if (['sessions', 'files', 'browser'].includes(tab)) {
@@ -1403,6 +1435,9 @@ export default function App() {
           break
         case 'open-image-settings':
           setShowImageSettings(true)
+          break
+        case 'open-theme-settings':
+          setShowThemeSettings(true)
           break
         case 'toggle-outline':
           if (dockOpen && dockTab === 'outline') closeDock()
@@ -1504,6 +1539,7 @@ export default function App() {
     toggleAgentPanel,
     switchSidebarTab,
     notify,
+    changeTheme,
     changeFontSize,
     resetFontSize,
     stepCodeZoom,
@@ -2019,6 +2055,16 @@ export default function App() {
             {browserActive ? null : (
               <button
                 className="btn icon"
+                title="主题设置"
+                aria-label="主题设置"
+                onClick={() => setShowThemeSettings(true)}
+              >
+                <ThemeIcon />
+              </button>
+            )}
+            {browserActive ? null : (
+              <button
+                className="btn icon"
                 title="图片保存位置设置"
                 onClick={() => setShowImageSettings(true)}
               >
@@ -2305,6 +2351,18 @@ export default function App() {
         <AiSettings
           onClose={() => setShowAiSettings(false)}
           onSaved={(settings) => setAiSettings(settings)}
+        />
+      ) : null}
+
+      {showThemeSettings ? (
+        <ThemeSettings
+          theme={theme}
+          onPick={(key) => {
+            changeTheme(key)
+            const found = THEMES.find((item) => item.key === key)
+            if (found) notify(`已切换到「${found.label}」主题`)
+          }}
+          onClose={() => setShowThemeSettings(false)}
         />
       ) : null}
 

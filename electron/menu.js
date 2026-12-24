@@ -1,6 +1,11 @@
 /* 应用菜单模板（纯数据，不依赖 electron，便于单测）。
    main.js 的 buildMenu() 读配置组装 state 后交给 buildMenuTemplate()，再用 Menu.buildFromTemplate 设置。 */
 
+/* 主题清单（与 shared/themes.mjs 同源：shared/themes.json，渲染进程通过 shared/themes.mjs 引用） */
+const THEME_DATA = require('../shared/themes.json')
+const THEMES = THEME_DATA.themes
+const DEFAULT_THEME = THEME_DATA.default
+
 const SEARCH_ENGINES = [
   { key: 'baidu', label: '百度' },
   { key: 'bing', label: '必应' },
@@ -26,6 +31,7 @@ function normalizeState(raw = {}) {
     dockOpen: raw.dockOpen !== false,
     dockTab: ['outline', 'ai', 'links'].includes(raw.dockTab) ? raw.dockTab : 'outline',
     searchEngine: SEARCH_ENGINES.some((item) => item.key === raw.searchEngine) ? raw.searchEngine : 'baidu',
+    theme: THEMES.some((item) => item.key === raw.theme) ? raw.theme : DEFAULT_THEME,
     hasRoot: Boolean(raw.hasRoot),
   }
 }
@@ -133,6 +139,19 @@ function buildMenuTemplate(options = {}) {
           ],
         },
         { type: 'separator' },
+        {
+          label: '主题',
+          submenu: [
+            ...THEMES.map((item) => ({
+              label: item.label,
+              type: 'radio',
+              checked: state.theme === item.key,
+              click: () => send('menu', `set-theme:${item.key}`),
+            })),
+            { type: 'separator' },
+            { label: '主题设置…', click: () => send('menu', 'open-theme-settings') },
+          ],
+        },
         {
           label: `字号（当前 ${state.fontSize}px）`,
           submenu: [
@@ -251,4 +270,4 @@ function buildMenuTemplate(options = {}) {
   ]
 }
 
-module.exports = { buildMenuTemplate, normalizeState, SEARCH_ENGINES, SIDEBAR_TABS }
+module.exports = { buildMenuTemplate, normalizeState, SEARCH_ENGINES, SIDEBAR_TABS, THEMES, DEFAULT_THEME }

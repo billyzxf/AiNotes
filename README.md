@@ -3,7 +3,7 @@
 本地优先的 Markdown 笔记本，交互参考 Typora：**默认所见即所得，随时可切源码**。
 所有笔记都是磁盘上普通的 `.md` 文件，不锁进数据库，随时能用 Typora / Obsidian / VS Code 打开。
 
-## 已经实现（v0.5.2）
+## 已经实现（v0.5.3）
 
 **编辑**
 
@@ -11,8 +11,11 @@
 - 光标进入某一行时，该行的 Markdown 记号（`#`、`**`、`` ` ``、`>`）自动露出，方便精确修改
 - 源码模式：`Ctrl + /` 切换，带行号与语法配色，改嵌套结构、复杂表格更稳
 - 表格渲染成真正的 HTML 表格（表头、对齐、边框）
-- 代码块按语言语法高亮（highlight.js，GitHub 浅色配色，同 Typora 的 GitHub 主题）：
-  支持 Python / Bash / JS / TS / C / C++ / Java / Go / Rust / SQL / JSON / YAML / Markdown / HTML / CSS 等 37 种常用语言及 `py`、`sh`、`js`、`yml`、`c++` 等别名，纯文本与未标注语言的代码块保持原样
+- 代码块按语言语法高亮（highlight.js）：**v0.5.3 起默认「素白」主题对齐 VS Code Light+ 的亮色配色**——关键字蓝 `#0000ff`、控制流紫 `#af00db`、类名/类型青 `#267f99`、函数名棕黄 `#795e26`、字符串红棕 `#a31515`、注释绿 `#008000`、数字/常量翠绿 `#098658`、变量深蓝 `#001080`；其他主题也各有配套的亮色代码配色
+  支持 Python / Bash / JS / TS / C / C++ / Java / Go / Rust / SQL / JSON / YAML / Markdown / HTML / CSS 等 36 种常用语言（另加自定义的 `gdscript`、`tscn` 共 38 种）及 `py`、`sh`、`js`、`yml`、`c++` 等别名，纯文本与未标注语言的代码块保持原样
+- **Godot 引擎文件阅读与高亮（v0.5.3）**：`.gd`（GDScript）与 `.tscn`（Godot 场景文本 / `.tres` 资源）可直接在应用内打开阅读并编辑，内置自定义的 GDScript 与 Godot 场景语法规则（`extends` / `class_name` / `@export` / `func` / 类型标注 / `#` 注释；`[gd_scene]` / `[ext_resource]` / `[sub_resource]` / `[node]` 段头、`key = value` 属性、`Vector2` / `Color` / `ExtResource` 等内建类型、`;` 注释）；`.godot`、`.import` 按 INI 处理，`.gdshader` 按 GDScript 近似高亮；状态栏标签显示 `GD · GDScript` / `TSCN · Godot 场景`
+- **列表层级符号（v0.5.3）**：无序列表按嵌套层级像 Typora 一样区分符号与颜色——一级实心圆点 `•`、二级空心圆 `◦`、三级方块 `▪`，四级起循环；有序列表的数字同样按层级换色（一级强调色、二级青绿、三级橙），AI 回复里的列表也按 `disc / circle / square` 区分
+- **多主题切换（v0.5.3）**：内置 6 套**浅色**主题（素白、暖纸、护眼绿、天青、樱粉、青灰，不含深色主题），从顶部菜单「视图 → 主题」单选、标题栏最右侧的调色板按钮（打开主题卡片弹窗）都能切换；主题即时生效并写入 `config.json` 的 `theme` 字段，下次启动恢复；每个主题都自带配套的 `--hl-*` 代码高亮配色与 `--list-l*` 列表配色
 - AI 回复里的代码块同样着色
 - 任务清单的复选框可以直接点击勾选
 - 图片按相对路径解析并内联显示（走自定义协议，不依赖 `file://`）
@@ -196,7 +199,7 @@
 | --- | --- |
 | 文件 | 新建笔记 `Ctrl+N`、新建文件夹、打开笔记库 `Ctrl+O`、快速打开 `Ctrl+P`、在资源管理器中显示笔记库、保存 `Ctrl+S`、**图片保存位置…**、退出 |
 | 编辑 | 撤销 / 重做 / 剪切 / 复制 / 粘贴 / 全选、在笔记库中搜索 `Ctrl+Shift+F` |
-| 视图 | 切换编辑模式 `Ctrl+/`（并显示当前是实时渲染还是源码）、显示侧栏 `Ctrl+\`（勾选）、**侧栏内容**（会话历史 / 笔记库 / 浏览，单选）、**右侧面板**（大纲 / AI 文件助手 / 链接，单选 + 隐藏右侧面板）、**字号**（增大 / 减小 / 重置为 16px，标题显示当前 px）、**缩放**（界面放大缩小实际大小、代码与文本缩放、HTML 预览缩放、浏览器网页缩放，标题显示当前百分比）、全屏、开发者工具 |
+| 视图 | 切换编辑模式 `Ctrl+/`（并显示当前是实时渲染还是源码）、显示侧栏 `Ctrl+\`（勾选）、**侧栏内容**（会话历史 / 笔记库 / 浏览，单选）、**右侧面板**（大纲 / AI 文件助手 / 链接，单选 + 隐藏右侧面板）、**主题**（素白 / 暖纸 / 护眼绿 / 天青 / 樱粉 / 青灰，单选 + 主题设置…）、**字号**（增大 / 减小 / 重置为 16px，标题显示当前 px）、**缩放**（界面放大缩小实际大小、代码与文本缩放、HTML 预览缩放、浏览器网页缩放，标题显示当前百分比）、全屏、开发者工具 |
 | AI | **AI 设置…** `Ctrl+,`（接口 · 模型 · API Key · 参数）、**Agent 引擎**（内置 Agent / DeepSeek Harness（dsh），单选，直接切换并提示）、显示 / 隐藏 AI 面板 |
 | 浏览器 | 打开浏览页签、后退 / 前进 / 刷新当前网页、**搜索引擎**（百度 / 必应 / Google，单选）、网页缩放 |
 | 帮助 | 关于 AiNotes（版本、Electron / Chromium / Node 版本、当前引擎与 dsh 版本、配置目录、笔记库路径）、打开配置目录、打开笔记库目录 |
@@ -233,10 +236,10 @@
 npm install             # 首次
 npm run dev             # 开发模式（Vite + Electron 热更新）
 npm start               # 以生产构建启动（不打包）
-npm test                # 自测（451 项）：原文定位、提案冲突、锚点平移、双链解析、流式客户端、公式扫描、HTML 清洗、PDF 批注与写入 PDF、PDF AI 提示词、代码高亮、右键编辑命令、图片保存规则与粘贴提取、缩放规则、文件助手提示词、文件工具与 Agent 循环、生成参数归一化与 usage 解析、会话历史序列化与清洗、模型图标识别、网页 URL 归一化与网页 AI 提示词、dsh 事件映射（工具元信息 / 参数解析 / 文本提取 / usage 折算 / 轮次错误 / 审批摘要 / 补丁路径 / 历史摘要 / dsh 提示词构造 / 运行时可用性）、本地搜索（RSS / HTML 解析、查询提取、响应结构、HTTP 服务与缓存）、图片附件（MIME 嗅探、dsh / OpenAI 内容块、会话序列化与历史）、应用菜单模板（分组 / 勾选与单选状态 / 动作派发 / 默认值）
+npm test                # 自测（496 项）：原文定位、提案冲突、锚点平移、双链解析、流式客户端、公式扫描、HTML 清洗、PDF 批注与写入 PDF、PDF AI 提示词、代码高亮、右键编辑命令、图片保存规则与粘贴提取、缩放规则、文件助手提示词、文件工具与 Agent 循环、生成参数归一化与 usage 解析、会话历史序列化与清洗、模型图标识别、网页 URL 归一化与网页 AI 提示词、dsh 事件映射（工具元信息 / 参数解析 / 文本提取 / usage 折算 / 轮次错误 / 审批摘要 / 补丁路径 / 历史摘要 / dsh 提示词构造 / 运行时可用性）、本地搜索（RSS / HTML 解析、查询提取、响应结构、HTTP 服务与缓存）、图片附件（MIME 嗅探、dsh / OpenAI 内容块、会话序列化与历史）、应用菜单模板（分组 / 勾选与单选状态 / 动作派发 / 默认值 / 主题子菜单）
 npm run icon            # 重新生成应用图标 build/icon.ico + electron/assets/icon.png
 npm run dist            # 打包免安装目录  dist-app/win-unpacked/AiNotes.exe
-npm run dist:installer  # 打包 NSIS 安装包（0.5.2 仅发布免安装版，未制作安装包）
+npm run dist:installer  # 打包 NSIS 安装包（0.5.3 仅发布免安装版，未制作安装包）
 ```
 
 > **关于 `vendor/`（dsh 运行时）**：仓库只提交 `vendor/node/node.exe`（约 91 MB，大文件）、
@@ -288,6 +291,7 @@ node scripts/make-sample-pdf.mjs   # 重新生成 demo-notes/样例论文.pdf（
 ```
 
 `demo-notes/代码块高亮.md` 放了 Python / Bash / JS / JSON / SQL / YAML / C++ / 纯文本与未标注语言的代码块，用来核对语法配色。
+`demo-notes/列表层级.md` 用来核对列表层级符号/配色与代码高亮亮色配色；`demo-notes/Godot示例/` 放了 `.gd` 脚本与 `.tscn` 场景，用来核对 Godot 文件阅读与高亮。
 `demo-notes/公式与HTML.md` 覆盖了块级公式、行内公式、反例（`$5 到 $10`）、`<details>` 折叠、
 `<center>`、`<u>` / `<mark>` / `<sub>` / `<sup>` / `<kbd>` / `<font>`、`<br>`、本地 `<img>` 等各种写法。
 `demo-notes/右键菜单与图片.md` 用来试正文右键菜单（点词选中、加粗、段落、插入子菜单）和两种图片的右键菜单（Markdown 图片与 HTML `<img>`）。
@@ -296,9 +300,9 @@ node scripts/make-sample-pdf.mjs   # 重新生成 demo-notes/样例论文.pdf（
 
 | 文件 | 用途 |
 | --- | --- |
-| `release\win-unpacked-0.5.2\AiNotes.exe` | 免安装绿色版，整个目录拷走即可运行（0.5.2 仅发布此免安装版，不含安装包） |
+| `release\win-unpacked-0.5.3\AiNotes.exe` | 免安装绿色版，整个目录拷走即可运行（0.5.3 仅发布此免安装版，不含安装包） |
 
-> 目录整理（2026-12-21 / 12-22）：旧版构建与 0.5.1 的免安装版 / 安装包已清理，工程内只保留 v0.5.2 免安装绿色版。
+> 目录整理（2026-12-21 / 12-22 / 12-24）：旧版构建与 0.5.1 的免安装版 / 安装包已清理，v0.5.2 已由 v0.5.3 取代，工程内只保留当前版本的免安装绿色版。
 
 ## 结构
 
@@ -362,7 +366,7 @@ src/
   pdf/embed.js      用 pdf-lib 把划线 / 笔记写成标准 PDF 注解（Highlight + Text），清理自有旧注解、保留他人注解
   styles.css        设计变量与全部 UI 样式
 scripts/
-  selftest.mjs        自测（451 项）
+  selftest.mjs        自测（496 项）
   mock-llm.mjs        本地假模型服务（含 /models）
   make-sample-pdf.mjs 生成样例 PDF
   patch-rcedit.mjs    修 electron-builder 的 rcedit 空 OriginalFilename
@@ -371,6 +375,13 @@ vendor/
   dsh/               @deepseek-ai/dsh@0.3.0-rc.3 的生产依赖（package.json / node_modules，约 546 MB / 4.2 万文件）
   dsh/ainotes.patch.yml  dsh 的 patch overlay：禁用高风险工具与插件、配置权限预设、覆盖系统提示词
 ```
+
+### 多主题与代码高亮配色是怎么做的
+
+- 主题元数据只有一份：`shared/themes.json`（键、中文名、说明），渲染进程通过 `shared/themes.mjs` 引用，主进程菜单 `electron/menu.js` 直接 `require`，自测同时校验两边一致
+- 颜色全部是 CSS 变量：`src/styles.css` 的 `:root` 是默认「素白」主题，其余主题在 `[data-theme='key']` 里覆盖 `--bg` / `--bg-sidebar` / `--text*` / `--accent*` / `--panel*` / `--table-*` / `--list-l1..l3` / `--hl-*` 等变量；切换主题就是给 `<html>` 设 `data-theme`，没有深色主题
+- 代码高亮不直接写颜色：`src/lib/codeHighlight.js` 只把 highlight.js 的 token 归到「调色桶」（`kw` 关键字、`control` 控制流、`type` 类名/类型、`fn` 函数、`const` 数字常量、`var` 变量/参数、`str` 字符串、`comment` 注释、`builtin` 内置、`attr` 属性、`meta` 修饰符、`tag` 标签等），编辑器与 AI 回复统一样式 `.cm-hl-<桶>`，颜色取 `var(--hl-<桶>)`，所以换主题时高亮配色自动跟着换
+- Godot 支持：`codeHighlight.js` 用 `hljs.registerLanguage` 注册了自定义的 `gdscript`（`.gd`）与 `tscn`（`.tscn/.tres`）两种语言，并在 `EXTRA_ALIASES` 里补了 `gd`、`godot`、`tscn`、`tres` 等别名；`shared/fileTypes.mjs` 把 `.gd/.tscn/.tres/.escn/.godot/.import/.gdshader/.gdshaderinc` 加入可编辑文本与语言映射，编辑器代码模式按 `languageOfPath()` 自动上色
 
 ### 双模式是怎么做的
 
