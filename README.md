@@ -305,10 +305,10 @@ node scripts/make-sample-pdf.mjs   # 重新生成 demo-notes/样例论文.pdf（
 
 | 文件 | 用途 |
 | --- | --- |
-| `release\win-unpacked-0.5.5\AiNotes.exe` | 免安装绿色版，整个目录拷走即可运行 |
-| `release\AiNotes-Setup-0.5.4.exe` | NSIS 安装版（约 217 MB），双击按向导安装（可选安装目录，默认 `%LOCALAPPDATA%\Programs\AiNotes`），创建桌面 / 开始菜单快捷方式，可在「设置 → 应用」卸载且不删数据 |
+| `release\win-unpacked-0.5.6\AiNotes.exe` | 免安装绿色版（913 MB），整个目录拷走即可运行 |
+| `release\AiNotes-Setup-0.5.6.exe` | NSIS 安装版（约 218 MB），双击按向导安装（可选安装目录，默认 `%LOCALAPPDATA%\Programs\AiNotes`），创建桌面 / 开始菜单快捷方式，可在「设置 → 应用」卸载且不删数据 |
 
-> 目录整理：旧版构建与 0.5.1 / 0.5.2 产物已清理；0.5.3 免安装版已由 0.5.4 取代（0.5.3 安装包保留作历史备份）。**v0.5.5 目前只出了免安装版**——按要求先让用户测试，确认没有阶段性 bug 后再补打 `AiNotes-Setup-0.5.5.exe` 安装包；在此之前安装版仍以 0.5.4 为准。
+> 目录整理：旧版本产物（0.5.2 / 0.5.3 / 0.5.4 / 0.5.5 的免安装版与安装包）已全部清理，`release/` 下只保留 v0.5.6 的免安装版与安装版。
 
 ## 结构
 
