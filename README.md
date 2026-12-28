@@ -3,14 +3,17 @@
 本地优先的 Markdown 笔记本，交互参考 Typora：**默认所见即所得，随时可切源码**。
 所有笔记都是磁盘上普通的 `.md` 文件，不锁进数据库，随时能用 Typora / Obsidian / VS Code 打开。
 
-## 已经实现（v0.5.3）
+## 已经实现（v0.5.4）
 
 **编辑**
 
 - Typora 式混合渲染：标题、加粗、斜体、删除线、行内代码、链接、引用、列表、任务清单、代码块、分割线、图片、表格都会就地排版
 - 光标进入某一行时，该行的 Markdown 记号（`#`、`**`、`` ` ``、`>`）自动露出，方便精确修改
 - 源码模式：`Ctrl + /` 切换，带行号与语法配色，改嵌套结构、复杂表格更稳
-- 表格渲染成真正的 HTML 表格（表头、对齐、边框）
+- 表格渲染成真正的 HTML 表格（表头、对齐、边框）：**v0.5.4 起 Typora 式常驻渲染 + 单元格就地编辑**——光标进入表格不再退回 `|` 源码；点击某个单元格只有该格切换为原始 Markdown 文本供直接修改，其余格子保持公式 / 粗体 / 链接渲染；输入时只重写对应单行源码（保留 CodeMirror 撤销栈与自动保存），支持 Tab / Shift+Tab 前后跳格（末尾 Tab 自动加一行）、Enter 下一行（末行自动新建）、Esc 退出
+- **表格右键菜单（v0.5.4）**：在任意单元格上右键可「在上方 / 下方插入行」「删除当前行」（表头禁删）、「在左侧 / 右侧插入列」「删除当前列」（仅剩 1 列禁删）、设置列对齐（默认 / 左 / 居中 / 右）、复制表格 Markdown、删除整个表格
+- **表格公式与转义（v0.5.4）**：单元格内支持块级 `$$...$$` 与行内 `$...$` 的 KaTeX 渲染（行内代码 `` `...` `` 中的 `$` 不误判），`\|` 转义竖线正常切分与还原，单元格内的 Markdown 链接可直接点击跳转
+- **普通 Markdown 链接点击跳转（v0.5.4）**：`[文字](地址)` 在渲染态**单击即可跳转**，光标进入该行露出源码时可 **Ctrl/Cmd + 点击**；支持当前文件标题锚点 `#标题`、相对路径另一个笔记 `xxx.md` / `sub/笔记.md`（含中文名、URL 编码、省略 `.md` 后缀、库内同名相对路径兜底）以及跨文件带锚点 `xxx.md#标题`（自动定位到目标标题行）；找不到目标文件时仅提示、不自动新建；双链 `[[...]]` 与 `#标签` 仍保持 Ctrl+点击
 - 代码块按语言语法高亮（highlight.js）：**v0.5.3 起默认「素白」主题对齐 VS Code Light+ 的亮色配色**——关键字蓝 `#0000ff`、控制流紫 `#af00db`、类名/类型青 `#267f99`、函数名棕黄 `#795e26`、字符串红棕 `#a31515`、注释绿 `#008000`、数字/常量翠绿 `#098658`、变量深蓝 `#001080`；其他主题也各有配套的亮色代码配色
   支持 Python / Bash / JS / TS / C / C++ / Java / Go / Rust / SQL / JSON / YAML / Markdown / HTML / CSS 等 36 种常用语言（另加自定义的 `gdscript`、`tscn` 共 38 种）及 `py`、`sh`、`js`、`yml`、`c++` 等别名，纯文本与未标注语言的代码块保持原样
 - **Godot 引擎文件阅读与高亮（v0.5.3）**：`.gd`（GDScript）与 `.tscn`（Godot 场景文本 / `.tres` 资源）可直接在应用内打开阅读并编辑，内置自定义的 GDScript 与 Godot 场景语法规则（`extends` / `class_name` / `@export` / `func` / 类型标注 / `#` 注释；`[gd_scene]` / `[ext_resource]` / `[sub_resource]` / `[node]` 段头、`key = value` 属性、`Vector2` / `Color` / `ExtResource` 等内建类型、`;` 注释）；`.godot`、`.import` 按 INI 处理，`.gdshader` 按 GDScript 近似高亮；状态栏标签显示 `GD · GDScript` / `TSCN · Godot 场景`
@@ -236,7 +239,7 @@
 npm install             # 首次
 npm run dev             # 开发模式（Vite + Electron 热更新）
 npm start               # 以生产构建启动（不打包）
-npm test                # 自测（496 项）：原文定位、提案冲突、锚点平移、双链解析、流式客户端、公式扫描、HTML 清洗、PDF 批注与写入 PDF、PDF AI 提示词、代码高亮、右键编辑命令、图片保存规则与粘贴提取、缩放规则、文件助手提示词、文件工具与 Agent 循环、生成参数归一化与 usage 解析、会话历史序列化与清洗、模型图标识别、网页 URL 归一化与网页 AI 提示词、dsh 事件映射（工具元信息 / 参数解析 / 文本提取 / usage 折算 / 轮次错误 / 审批摘要 / 补丁路径 / 历史摘要 / dsh 提示词构造 / 运行时可用性）、本地搜索（RSS / HTML 解析、查询提取、响应结构、HTTP 服务与缓存）、图片附件（MIME 嗅探、dsh / OpenAI 内容块、会话序列化与历史）、应用菜单模板（分组 / 勾选与单选状态 / 动作派发 / 默认值 / 主题子菜单）
+npm test                # 自测（531 项）：原文定位、提案冲突、锚点平移、双链解析、普通 Markdown 链接解析与标题锚点匹配、表格模型与公式/转义渲染、流式客户端、公式扫描、HTML 清洗、PDF 批注与写入 PDF、PDF AI 提示词、代码高亮、右键编辑命令、图片保存规则与粘贴提取、缩放规则、文件助手提示词、文件工具与 Agent 循环、生成参数归一化与 usage 解析、会话历史序列化与清洗、模型图标识别、网页 URL 归一化与网页 AI 提示词、dsh 事件映射（工具元信息 / 参数解析 / 文本提取 / usage 折算 / 轮次错误 / 审批摘要 / 补丁路径 / 历史摘要 / dsh 提示词构造 / 运行时可用性）、本地搜索（RSS / HTML 解析、查询提取、响应结构、HTTP 服务与缓存）、图片附件（MIME 嗅探、dsh / OpenAI 内容块、会话序列化与历史）、应用菜单模板（分组 / 勾选与单选状态 / 动作派发 / 默认值 / 主题子菜单）
 npm run icon            # 重新生成应用图标 build/icon.ico + electron/assets/icon.png
 npm run dist            # 打包免安装目录  dist-app/win-unpacked/AiNotes.exe
 npm run dist:installer  # 打包 NSIS 安装包（安装向导可选目录，生成 AiNotes Setup <ver>.exe）
@@ -300,10 +303,10 @@ node scripts/make-sample-pdf.mjs   # 重新生成 demo-notes/样例论文.pdf（
 
 | 文件 | 用途 |
 | --- | --- |
-| `release\win-unpacked-0.5.3\AiNotes.exe` | 免安装绿色版，整个目录拷走即可运行 |
-| `release\AiNotes-Setup-0.5.3.exe` | NSIS 安装版（约 217 MB），双击按向导安装（可选安装目录，默认 `%LOCALAPPDATA%\Programs\AiNotes`），创建桌面 / 开始菜单快捷方式，可在「设置 → 应用」卸载且不删数据 |
+| `release\win-unpacked-0.5.4\AiNotes.exe` | 免安装绿色版，整个目录拷走即可运行 |
+| `release\AiNotes-Setup-0.5.4.exe` | NSIS 安装版（约 217 MB），双击按向导安装（可选安装目录，默认 `%LOCALAPPDATA%\Programs\AiNotes`），创建桌面 / 开始菜单快捷方式，可在「设置 → 应用」卸载且不删数据 |
 
-> 目录整理（2026-12-21 / 12-22 / 12-24）：旧版构建与 0.5.1 的免安装版 / 安装包已清理，v0.5.2 已由 v0.5.3 取代，工程内只保留当前版本的免安装绿色版与安装版。
+> 目录整理：旧版构建与 0.5.1 / 0.5.2 产物已清理；0.5.3 免安装版已由 0.5.4 取代（0.5.3 安装包保留作历史备份），当前推荐版本为 v0.5.4。
 
 ## 结构
 
@@ -358,6 +361,9 @@ src/
   lib/
     vaultIndex.js   前端侧的双链解析、标签统计、frontmatter 编辑
     markdownMath.js 纯文本数学扫描器（块 / 行内 / 代码与 frontmatter 保护区）
+    tableModel.mjs   Markdown 表格解析、序列化、行列增删与单行写回（纯函数）
+    tableRender.mjs  表格单元格内联渲染（KaTeX $$ / $ 公式、粗斜体、链接 data-md-href、\| 转义）
+    markdownLinks.mjs 普通 Markdown 链接目标解析（相对路径 / 库内兜底 / URL 编码）与标题锚点匹配
     mathRender.js   KaTeX 渲染封装（失败返回原始源码）
     htmlRender.js   HTML 白名单清洗 → DocumentFragment，链接接管
     asset.js        相对路径资源解析（ainotes:// 协议）
@@ -367,7 +373,7 @@ src/
   pdf/embed.js      用 pdf-lib 把划线 / 笔记写成标准 PDF 注解（Highlight + Text），清理自有旧注解、保留他人注解
   styles.css        设计变量与全部 UI 样式
 scripts/
-  selftest.mjs        自测（496 项）
+  selftest.mjs        自测（531 项）
   mock-llm.mjs        本地假模型服务（含 /models）
   make-sample-pdf.mjs 生成样例 PDF
   patch-rcedit.mjs    修 electron-builder 的 rcedit 空 OriginalFilename

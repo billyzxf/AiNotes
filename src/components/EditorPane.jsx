@@ -14,8 +14,9 @@ import { setAssetBase } from '../editor/widgets.js'
 import { readAnchors, setAnchorsEffect } from '../editor/anchors.js'
 import { setLinkHandlers, setLinkResolver, refreshLinksEffect } from '../editor/links.js'
 import { setHtmlLinkHandler } from '../editor/html.js'
+import { deactivateActiveTableCell } from '../editor/widgets.js'
 import { cmdImage, contextSelectionSpec } from '../editor/commands.js'
-import { buildCodeMenu, buildEditorMenu, buildImageMenu, pickImageFromEditor } from '../editor/contextMenus.jsx'
+import { buildCodeMenu, buildEditorMenu, buildImageMenu, buildTableMenu, pickImageFromEditor } from '../editor/contextMenus.jsx'
 import { pickClipboardImage, clipboardImagePayload } from '../lib/imagePaste.js'
 import { hashText } from '../ai/proposals.js'
 
@@ -62,6 +63,7 @@ const EditorPane = forwardRef(function EditorPane(
     onSelection,
     onOpenLink,
     onOpenTag,
+    onOpenMdLink,
     onOpenExternal,
     resolveLink,
     onMenu,
@@ -81,6 +83,7 @@ const EditorPane = forwardRef(function EditorPane(
     onSelection,
     onOpenLink,
     onOpenTag,
+    onOpenMdLink,
     onOpenExternal,
     resolveLink,
     onMenu,
@@ -106,9 +109,13 @@ const EditorPane = forwardRef(function EditorPane(
       setLinkHandlers({
         onOpenLink: (target) => cbs.current.onOpenLink?.(target),
         onOpenTag: (tag) => cbs.current.onOpenTag?.(tag),
+        onOpenMdLink: (href) => cbs.current.onOpenMdLink?.(href),
       })
       setLinkResolver((target) => cbs.current.resolveLink?.(target) || null)
-      setHtmlLinkHandler((url) => cbs.current.onOpenExternal?.(url))
+      setHtmlLinkHandler((url) => {
+        if (cbs.current.onOpenMdLink) cbs.current.onOpenMdLink(url)
+        else cbs.current.onOpenExternal?.(url)
+      })
     }
 
     const view = new EditorView({
@@ -166,6 +173,22 @@ const EditorPane = forwardRef(function EditorPane(
           cbs.current.onMenu?.({ x: event.clientX, y: event.clientY, items })
           return
         }
+      }
+
+      const tableCell = target?.closest('.cm-wys-table td, .cm-wys-table th')
+      if (tableCell && dom.contains(tableCell)) {
+        event.preventDefault()
+        event.stopPropagation()
+        const wrap = tableCell.closest('.cm-wys-table')
+        deactivateActiveTableCell(wrap)
+        wrap.querySelectorAll('.is-context').forEach((el) => el.classList.remove('is-context'))
+        tableCell.classList.add('is-context')
+        setTimeout(() => tableCell.classList.remove('is-context'), 4000)
+        const rowIndex = Number(tableCell.dataset.row || 0)
+        const colIndex = Number(tableCell.dataset.col || 0)
+        const items = buildTableMenu(view, { wrap, rowIndex, colIndex, notify })
+        cbs.current.onMenu?.({ x: event.clientX, y: event.clientY, items })
+        return
       }
 
       event.preventDefault()

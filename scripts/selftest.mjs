@@ -81,6 +81,9 @@ fs.writeFileSync(
     "export * as zoom from '../shared/zoom.mjs'",
     "export * as themes from '../shared/themes.mjs'",
     "export * as widgets from '../src/editor/widgets.js'",
+    "export * as tableModel from '../src/lib/tableModel.mjs'",
+    "export * as tableRender from '../src/lib/tableRender.mjs'",
+    "export * as markdownLinks from '../src/lib/markdownLinks.mjs'",
     "export { EditorState } from '@codemirror/state'",
   ].join('\n'),
 )
@@ -94,7 +97,7 @@ await build({
 })
 
 const mod = await import(pathToFileURL(path.join(outDir, 'bundle.mjs')).href)
-const { grounding, actions, proposals, anchors, vaultIndex, semantics, markdownMath, mathRender, htmlRender, pdfNotes, codeHighlight, imageSave, imagePaste, editorCommands, pdfAi, pdfEmbed, fileTypes, agentPrompt, aiUsage, sessions, model, web, zoom, themes, widgets, EditorState } = mod
+const { grounding, actions, proposals, anchors, vaultIndex, semantics, markdownMath, mathRender, htmlRender, pdfNotes, codeHighlight, imageSave, imagePaste, editorCommands, pdfAi, pdfEmbed, fileTypes, agentPrompt, aiUsage, sessions, model, web, zoom, themes, widgets, tableModel, tableRender, markdownLinks, EditorState } = mod
 const dshEvents = require(path.join(root, 'electron', 'dshEvents.js'))
 const dshRuntime = require(path.join(root, 'electron', 'dsh.js'))
 const localSearch = require(path.join(root, 'electron', 'localSearch.js'))
@@ -2136,6 +2139,113 @@ const appMenu = require(path.join(root, 'electron', 'menu.js'))
 }
 
 /* ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ */
+/* Markdown 表格模型与单元格公式渲染                                      */
+/* ------------------------------------------------------------------ */
+{
+  const raw = [
+    '| 名称 | 公式 | 备注 |',
+    '| :--- | ---: | :---: |',
+    '| A\\|B | $$E=mc^2$$ | 测试 |',
+    '| 短 | $a_i + b$ | **加粗** |',
+  ].join('\n')
+  const t = tableModel.parseTableText(raw)
+  equal('parseTableText 列数与对齐解析', [t.colCount, t.aligns], [3, ['left', 'right', 'center']])
+  check('splitRowRaw 支持转义竖线 \\|', t.header[0] === '名称' && t.rows[0][0] === 'A|B', JSON.stringify(t.rows[0]))
+
+  const edited = tableModel.setTableCell(t, 1, 0, '新值 | 带竖线')
+  check(
+    'setTableCell + serializeTable 正确转义竖线',
+    tableModel.serializeTable(edited).includes('新值 \\| 带竖线'),
+  )
+  equal('只改目标单元格，同行其他列不变', edited.rows[0][1], '$$E=mc^2$$')
+
+  const rowAdded = tableModel.insertTableRow(t, 1, 'below')
+  equal('在下方插入行后数据行数 +1', rowAdded.rows.length, t.rows.length + 1)
+  equal('插入空行的列数对齐', rowAdded.rows[1], ['', '', ''])
+  const rowDel = tableModel.deleteTableRow(t, 1)
+  equal('删除数据行', rowDel.rows.length, t.rows.length - 1)
+  check('表头行不允许删除', tableModel.deleteTableRow(t, 0) === t)
+
+  const colAdded = tableModel.insertTableColumn(t, 1, 'right')
+  equal('右侧插入列后列数 +1 且原列对齐保留', [colAdded.colCount, colAdded.aligns[1], colAdded.aligns[2]], [4, 'right', ''])
+  const colDel = tableModel.deleteTableColumn(t, 1)
+  equal('删除列后表头与数据行同步缩减', [colDel.colCount, colDel.header], [2, ['名称', '备注']])
+  const oneCol = tableModel.parseTableText('| A |\n| --- |')
+  check('仅剩一列时禁止再删列', tableModel.deleteTableColumn(oneCol, 0) === oneCol)
+
+  equal('修改列对齐冒号', tableModel.serializeTable(tableModel.setTableColumnAlign(t, 2, 'right')).split('\n')[1], '| :--- | ---: | ---: |')
+  const lineUpdated = tableModel.updateRowLineText('| A\\|B | $$E=mc^2$$ | 测试 |', 1, '$x+y$')
+  equal('updateRowLineText 只重写目标行', lineUpdated, '| A\\|B | $x+y$ | 测试 |')
+
+  const docText = `前文\n\n${raw}\n\n后记`
+  const st = EditorState.create({ doc: docText })
+  const loc = tableModel.findTableAtLine(st.doc, 5)
+  check('findTableAtLine 从数据行找到整张表', Boolean(loc) && loc.firstLine === 3 && loc.table.rows.length === 2)
+  check('findTableAtLine 对非表格行返回 null', tableModel.findTableAtLine(st.doc, 1) === null)
+
+  const htmlMath = tableRender.renderCellInlineHtml('公式 $$\\frac{1}{2}$$ 与 $x^2$')
+  check('单元格 $$...$$ 渲染为 KaTeX display 模式', htmlMath.includes('class="cm-cell-math is-display"') && htmlMath.includes('katex-display'), htmlMath)
+  check('单元格 $...$ 渲染为 KaTeX inline 模式', htmlMath.includes('class="cm-cell-math is-inline"'), htmlMath)
+  const htmlLink = tableRender.renderCellInlineHtml('[阅读提问卡模板.md](阅读提问卡模板.md)')
+  check('单元格链接带 data-md-href 且不另开窗口', htmlLink.includes('data-md-href="阅读提问卡模板.md"') && !htmlLink.includes('target='), htmlLink)
+  const htmlCode = tableRender.renderCellInlineHtml('`a$b` 与 $x$')
+  check('行内代码里的 $ 不当成公式', htmlCode.includes('<code>a$b</code>') && htmlCode.includes('class="cm-cell-math is-inline"'))
+}
+
+/* ------------------------------------------------------------------ */
+/* 普通 Markdown 链接解析与标题锚点匹配                                   */
+/* ------------------------------------------------------------------ */
+{
+  const notes = [
+    { path: 'D:/Notes/README.md', rel: 'README.md' },
+    { path: 'D:/Notes/阅读提问卡模板.md', rel: '阅读提问卡模板.md' },
+    { path: 'D:/Notes/06-阅读与兴趣/ReadingNotes.md', rel: '06-阅读与兴趣/ReadingNotes.md' },
+  ]
+  const cur = 'D:/Notes/06-阅读与兴趣/Current.md'
+
+  const sameDir = markdownLinks.parseMarkdownHref('阅读提问卡模板.md', 'D:/Notes/README.md', notes)
+  check('同目录中文文件名 .md 链接命中库内笔记', sameDir.type === 'file' && sameDir.exists && sameDir.path === 'D:/Notes/阅读提问卡模板.md', JSON.stringify(sameDir))
+
+  const parentRel = markdownLinks.parseMarkdownHref('../阅读提问卡模板.md', cur, notes)
+  check('../ 相对路径规范化命中上级目录文件', parentRel.exists && parentRel.path === 'D:/Notes/阅读提问卡模板.md', JSON.stringify(parentRel))
+
+  const subRel = markdownLinks.parseMarkdownHref('06-阅读与兴趣/ReadingNotes.md', 'D:/Notes/README.md', notes)
+  check('子目录相对路径命中', subRel.exists && subRel.path.endsWith('ReadingNotes.md'))
+
+  const noExt = markdownLinks.parseMarkdownHref('README', cur, notes)
+  check('省略 .md 后缀时补全扩展名匹配', noExt.exists && noExt.path === 'D:/Notes/README.md', JSON.stringify(noExt))
+
+  const fileAnchor = markdownLinks.parseMarkdownHref('README.md#%E5%85%88%E8%AF%BB%EF%BC%88%E6%8C%89%E9%A1%BA%E5%BA%8F%EF%BC%89', cur, notes)
+  equal('文件+URL 编码中文锚点拆分且锚点可解码', [fileAnchor.path, markdownLinks.safeDecode(fileAnchor.anchor)], ['D:/Notes/README.md', '先读（按顺序）'])
+  check('markdownLinks 文件名带空格（<>包裹）解析', markdownLinks.cleanLinkHref('<my file.md> "标题"') === 'my file.md')
+
+  const anchorOnly = markdownLinks.parseMarkdownHref('#快速开始', cur, notes)
+  equal('纯 #锚点 判为当前文档内跳转', anchorOnly, { type: 'anchor', anchor: '快速开始' })
+
+  const ext = markdownLinks.parseMarkdownHref('https://example.com/a?x=1', cur, notes)
+  check('外部 http 链接识别为 external', ext.type === 'external' && ext.url === 'https://example.com/a?x=1')
+
+  const missing = markdownLinks.parseMarkdownHref('不存在的笔记.md', cur, notes)
+  check('不存在的目标文件 exists=false 且路径已规范化', missing.exists === false && missing.path === 'D:/Notes/06-阅读与兴趣/不存在的笔记.md', JSON.stringify(missing))
+
+  const badProto = markdownLinks.parseMarkdownHref('javascript:alert(1)', cur, notes)
+  check('危险 javascript: 协议被拒绝', badProto.type === 'invalid')
+
+  const headings = [
+    { title: '先读（按顺序）', line: 3 },
+    { title: '阅读与笔记 方法', line: 10 },
+    { title: 'API 使用指南', line: 18 },
+  ]
+  equal('findHeadingLine 精确匹配中文标题', markdownLinks.findHeadingLine(headings, '先读（按顺序）'), 3)
+  equal('findHeadingLine 支持 URL 编码锚点', markdownLinks.findHeadingLine(headings, '%E5%85%88%E8%AF%BB%EF%BC%88%E6%8C%89%E9%A1%BA%E5%BA%8F%EF%BC%89'), 3)
+  equal('findHeadingLine 支持 slug（空格转 -）', markdownLinks.findHeadingLine(headings, 'API-使用指南'), 18)
+  equal('findHeadingLine 找不到时返回 null', markdownLinks.findHeadingLine(headings, '不存在的章节'), null)
+  equal('extractHeadingsFromText 跳过代码块内 # 注释', markdownLinks.extractHeadingsFromText('```\n# 注释\n```\n## 真标题\n'), [{ level: 2, title: '真标题', line: 4 }])
+
+  check('isSafeHref 放行笔记内相对 .md 与 #锚点，拒绝 javascript:', htmlRender.isSafeHref('foo/bar.md#标题') && htmlRender.isSafeHref('#标题') && !htmlRender.isSafeHref('javascript:alert(1)'))
+}
+
 removeTmpDir(outDir)
 
 console.log(`通过 ${passed} 项`)

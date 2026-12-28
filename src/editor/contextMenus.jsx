@@ -238,6 +238,86 @@ export function buildEditorMenu(view, { filePath, notify, onOpenImageSettings } 
   ]
 }
 
+import { tableActions } from './widgets.js'
+
+export function buildTableMenu(view, { wrap, rowIndex = 0, colIndex = 0, notify } = {}) {
+  if (!view || !wrap) return []
+  const model = wrap.__tableModel
+  const colCount = model?.colCount || 1
+  const isHeader = rowIndex === 0
+  const act = (fn) => guard(notify, fn)
+  return [
+    { label: isHeader ? '当前是表头行' : `当前是第 ${rowIndex} 行数据`, disabled: true },
+    { divider: true },
+    {
+      label: '在上方插入行',
+      onClick: act(() => tableActions.insertRow(view, wrap, rowIndex, 'above')),
+    },
+    {
+      label: '在下方插入行',
+      onClick: act(() => tableActions.insertRow(view, wrap, rowIndex, 'below')),
+    },
+    {
+      label: '删除当前行',
+      danger: true,
+      disabled: isHeader || !model?.rows?.length,
+      onClick: act(() => tableActions.deleteRow(view, wrap, rowIndex)),
+    },
+    { divider: true },
+    {
+      label: '在左侧插入列',
+      onClick: act(() => tableActions.insertColumn(view, wrap, colIndex, 'left')),
+    },
+    {
+      label: '在右侧插入列',
+      onClick: act(() => tableActions.insertColumn(view, wrap, colIndex, 'right')),
+    },
+    {
+      label: '删除当前列',
+      danger: true,
+      disabled: colCount <= 1,
+      onClick: act(() => tableActions.deleteColumn(view, wrap, colIndex)),
+    },
+    { divider: true },
+    {
+      label: '列对齐方式',
+      children: [
+        { label: '默认对齐', onClick: act(() => tableActions.setAlign(view, wrap, colIndex, '')) },
+        { label: '左对齐', onClick: act(() => tableActions.setAlign(view, wrap, colIndex, 'left')) },
+        { label: '居中', onClick: act(() => tableActions.setAlign(view, wrap, colIndex, 'center')) },
+        { label: '右对齐', onClick: act(() => tableActions.setAlign(view, wrap, colIndex, 'right')) },
+      ],
+    },
+    {
+      label: '复制表格 Markdown',
+      onClick: act(async () => {
+        const text = view.state.doc.sliceString(wrap.__lastFrom ?? 0, wrap.__lastTo ?? 0)
+        const fallback = (() => {
+          const pos = view.posAtDOM(wrap, 0)
+          const line = view.state.doc.lineAt(Math.min(pos, view.state.doc.length))
+          let lastLine = line.number
+          while (
+            lastLine < view.state.doc.lines &&
+            /^\s*\|/.test(view.state.doc.line(lastLine + 1).text)
+          ) {
+            lastLine++
+          }
+          return view.state.doc.sliceString(line.from, view.state.doc.line(lastLine).to)
+        })()
+        const out = text && text.includes('|') ? text : fallback
+        if (api?.clipboard) await api.clipboard.writeText(out)
+        else if (navigator?.clipboard) await navigator.clipboard.writeText(out)
+        notify?.('已复制表格 Markdown 源码')
+      }),
+    },
+    {
+      label: '删除整个表格',
+      danger: true,
+      onClick: act(() => tableActions.deleteTable(view, wrap)),
+    },
+  ]
+}
+
 /* ------------------------------------------------------------------ */
 /* 插入图片：选文件 → 复制到同目录 assets/ → 插入 Markdown               */
 /* ------------------------------------------------------------------ */

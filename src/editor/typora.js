@@ -4,6 +4,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view
 import { BulletWidget, ImageWidget, RuleWidget, TableWidget, TaskWidget, bulletLevel } from './widgets.js'
 import { resolveLang, tokenizeCode } from '../lib/codeHighlight.js'
 import { splitFrontmatter } from '../../shared/semantics.mjs'
+import { isTableDelimiter, isTableRowLine } from '../lib/tableModel.mjs'
 
 const HEADING_RE = /^(?:ATXHeading|SetextHeading)(\d)$/
 const FENCE_LINE_RE = /^\s{0,3}(`{3,}|~{3,})\s*$/
@@ -169,12 +170,31 @@ function buildDecorations(view) {
       case 'Link': {
         if (!touchesActive(node.from, node.to)) {
           const marks = []
+          let href = ''
           for (let child = node.node.firstChild; child; child = child.nextSibling) {
             if (child.name === 'LinkMark') marks.push(child)
-            else if (child.name === 'URL' || child.name === 'LinkTitle') hide(child.from, child.to)
+            else if (child.name === 'URL') {
+              href = state.doc.sliceString(child.from, child.to).trim()
+              if (href.startsWith('<') && href.endsWith('>')) href = href.slice(1, -1)
+              hide(child.from, child.to)
+            } else if (child.name === 'LinkTitle') hide(child.from, child.to)
           }
           for (const m of marks) hide(m.from, m.to)
-          if (marks.length >= 2) mark(marks[0].to, marks[1].from, 'cm-wys-link')
+          if (marks.length >= 2) {
+            const labelFrom = marks[0].to
+            const labelTo = marks[1].from
+            if (labelTo > labelFrom) {
+              decos.push(
+                Decoration.mark({
+                  class: 'cm-wys-link',
+                  attributes: {
+                    'data-md-href': href,
+                    title: href ? `${href}（点击打开，Ctrl+点击同效）` : '链接',
+                  },
+                }).range(labelFrom, labelTo),
+              )
+            }
+          }
         }
         return false
       }
@@ -299,56 +319,33 @@ function buildDecorations(view) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 表格：整块渲染成 HTML 表格（块级装饰只能由 StateField 提供）           */
+/* 表格：整块渲染成可点击编辑的 HTML 表格（块级装饰只能由 StateField 提供）。
+   与旧版不同：光标进入表格不再整块退回源码，单元格在表格里直接编辑。 */
 /* ------------------------------------------------------------------ */
-function isDelimiterRow(text) {
-  const trimmed = text.trim()
-  if (!trimmed.includes('|')) return false
-  const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|')
-  return cells.length > 0 && cells.every((cell) => /^\s*:?-{1,}:?\s*$/.test(cell))
-}
-
 function buildTableBlocks(state) {
   const decos = []
-  const activeLines = new Set()
-  for (const range of state.selection.ranges) {
-    const a = state.doc.lineAt(range.from).number
-    const b = state.doc.lineAt(range.to).number
-    for (let n = a; n <= b; n++) activeLines.add(n)
-  }
-
   const total = state.doc.lines
   let index = 1
   while (index <= total) {
     const line = state.doc.line(index)
-    const looksLikeRow = /^\s*\|.*\|\s*$/.test(line.text)
-    if (!looksLikeRow || index + 1 > total || !isDelimiterRow(state.doc.line(index + 1).text)) {
+    const looksLikeRow = isTableRowLine(line.text)
+    if (!looksLikeRow || index + 1 > total || !isTableDelimiter(state.doc.line(index + 1).text)) {
       index++
       continue
     }
 
     let last = index + 1
-    while (last + 1 <= total && /^\s*\|.*\|\s*$/.test(state.doc.line(last + 1).text)) last++
+    while (last + 1 <= total && isTableRowLine(state.doc.line(last + 1).text)) last++
 
-    let active = false
-    for (let n = index; n <= last; n++) {
-      if (activeLines.has(n)) {
-        active = true
-        break
-      }
-    }
-
-    if (!active) {
-      const from = line.from
-      const to = state.doc.line(last).to
-      if (to > from) {
-        decos.push(
-          Decoration.replace({
-            widget: new TableWidget(state.doc.sliceString(from, to)),
-            block: true,
-          }).range(from, to),
-        )
-      }
+    const from = line.from
+    const to = state.doc.line(last).to
+    if (to > from) {
+      decos.push(
+        Decoration.replace({
+          widget: new TableWidget(state.doc.sliceString(from, to), from, to),
+          block: true,
+        }).range(from, to),
+      )
     }
     index = last + 1
   }
@@ -358,7 +355,7 @@ function buildTableBlocks(state) {
 export const tableBlocks = StateField.define({
   create: (state) => buildTableBlocks(state),
   update(value, tr) {
-    if (tr.docChanged || tr.selection) return buildTableBlocks(tr.state)
+    if (tr.docChanged) return buildTableBlocks(tr.state)
     return value
   },
   provide: (field) => EditorView.decorations.from(field),
@@ -633,7 +630,35 @@ export const typoraTheme = EditorView.theme({
     borderRadius: '4px',
     padding: '0.1em 0.32em',
   },
-  '.cm-wys-table a': { color: 'var(--accent)', textDecoration: 'underline' },
+  '.cm-wys-table a': { color: 'var(--accent)', textDecoration: 'underline', cursor: 'pointer' },
+  '.cm-wys-table th, .cm-wys-table td': { cursor: 'pointer' },
+  '.cm-wys-table th.is-editing, .cm-wys-table td.is-editing': {
+    cursor: 'text',
+    outline: '2px solid var(--accent)',
+    outlineOffset: '-2px',
+    backgroundColor: 'var(--bg, #fff)',
+    fontFamily: 'var(--mono)',
+    fontSize: '0.9em',
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-word',
+  },
+  '.cm-wys-table th.is-context, .cm-wys-table td.is-context': {
+    outline: '2px solid var(--accent)',
+    outlineOffset: '-2px',
+  },
+  '.cm-wys-table .cm-cell-math.is-display': {
+    display: 'block',
+    textAlign: 'center',
+    padding: '2px 0',
+    overflowX: 'auto',
+  },
+  '.cm-wys-table .cm-cell-math.is-display .katex-display': { margin: '0.15em 0' },
+  '.cm-wys-table .cm-cell-math.is-inline': { display: 'inline-block', verticalAlign: 'middle' },
+  '.cm-wys-table .cm-cell-math-error': {
+    color: 'var(--danger, #d03050)',
+    fontFamily: 'var(--mono)',
+    fontSize: '0.85em',
+  },
 
   '.cm-wys-frontmatter': {
     display: 'flex',

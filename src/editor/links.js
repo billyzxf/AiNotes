@@ -14,11 +14,37 @@ import {
    正则和主进程索引用的是同一份（shared/semantics.mjs），
    所以「编辑器里看到的链接」和「反链面板统计的链接」永远对得上。 */
 
-let handlers = { onOpenLink: null, onOpenTag: null }
+let handlers = { onOpenLink: null, onOpenTag: null, onOpenMdLink: null }
 let resolveTarget = () => null
 
 export function setLinkHandlers(next) {
   handlers = { ...handlers, ...next }
+}
+
+/** 普通 Markdown 链接统一入口（表格单元格、内联 HTML、正文链接共用） */
+export function openMarkdownTarget(href) {
+  if (!href || !handlers.onOpenMdLink) return
+  handlers.onOpenMdLink(href)
+}
+
+/** 光标处若有 [文字](url) 链接，取出其中的 URL（排除图片语法） */
+export function linkHrefAt(view, pos) {
+  let node = syntaxTree(view.state).resolveInner(pos, -1)
+  for (let cur = node; cur; cur = cur.parent) {
+    if (cur.name === 'Image') return ''
+    if (cur.name === 'Link') {
+      let url = ''
+      for (let child = cur.node.firstChild; child; child = child.nextSibling) {
+        if (child.name === 'URL') {
+          url = view.state.doc.sliceString(child.from, child.to).trim()
+          break
+        }
+      }
+      if (url.startsWith('<') && url.endsWith('>')) url = url.slice(1, -1)
+      return url
+    }
+  }
+  return ''
 }
 
 export function setLinkResolver(fn) {
@@ -164,12 +190,45 @@ export const linkDecorations = ViewPlugin.fromClass(
   { decorations: (plugin) => plugin.decorations },
 )
 
-/** Ctrl / Cmd + 点击才跳转，避免和选中文字、拖拽光标打架 */
+/**
+ * 链接点击规则：
+ * - 普通 Markdown 链接（带 data-md-href 的渲染标记 / 表格里的 <a>）：直接单击即跳转；
+ *   光标所在行露出源码时，Ctrl / Cmd + 点击也可跳转。
+ * - [[双链]] 与 #标签：保持 Ctrl / Cmd + 点击跳转，避免误触新建笔记。
+ */
 export const linkClickHandler = EditorView.domEventHandlers({
-  mousedown(event) {
+  mousedown(event, view) {
+    if (event.button !== 0) return false
+    const target = event.target instanceof Element ? event.target : null
+    if (!target) return false
+
+    const mdEl = target.closest('[data-md-href]')
+    if (mdEl) {
+      const href = mdEl.getAttribute('data-md-href') || ''
+      if (href) {
+        event.preventDefault()
+        event.stopPropagation()
+        openMarkdownTarget(href)
+        return true
+      }
+    }
+
     if (!event.ctrlKey && !event.metaKey) return false
-    const element =
-      event.target instanceof Element ? event.target.closest('[data-link],[data-tag]') : null
+
+    if (!mdEl) {
+      const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
+      if (typeof pos === 'number') {
+        const href = linkHrefAt(view, pos)
+        if (href) {
+          event.preventDefault()
+          event.stopPropagation()
+          openMarkdownTarget(href)
+          return true
+        }
+      }
+    }
+
+    const element = target.closest('[data-link],[data-tag]')
     if (!element) return false
     const link = element.getAttribute('data-link')
     const tag = element.getAttribute('data-tag')

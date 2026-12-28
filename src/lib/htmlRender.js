@@ -61,7 +61,10 @@ const DISPLAY_VALUES = new Set(['block', 'inline', 'inline-block', 'flex', 'inli
 export function isSafeHref(href) {
   const value = String(href || '').trim()
   if (!value) return false
-  return /^(https?:|mailto:)/i.test(value)
+  if (/^(https?:|mailto:)/i.test(value)) return true
+  // 允许笔记内的相对链接与标题锚点（#标题、./a.md），拒绝 javascript:/vbscript:/file:/data: 等危险协议
+  if (/^(javascript|vbscript|file|data):/i.test(value)) return false
+  return value.startsWith('#') || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value)
 }
 
 export function isSafeAssetUrl(src) {

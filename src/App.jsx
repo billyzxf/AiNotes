@@ -42,6 +42,12 @@ import { verifyQuotes } from './ai/grounding.js'
 import { createProposal, relocateProposal } from './ai/proposals.js'
 import { SESSION_LIMIT, deriveTitle, newSessionRecord, sanitizeSessions } from './ai/sessions.js'
 import { buildResolver, removePropertyEdit, setPropertyEdit } from './lib/vaultIndex.js'
+import {
+  extractHeadingsFromText,
+  findHeadingLine,
+  parseMarkdownHref,
+  safeDecode,
+} from './lib/markdownLinks.mjs'
 import { imageDirHint } from '../shared/imageSave.mjs'
 import {
   extOfPath,
@@ -934,6 +940,83 @@ export default function App() {
       }
     },
     [api, resolve, openFile, flushSave, refreshTree, scheduleVaultScan, notify],
+  )
+
+  const openMarkdownLink = useCallback(
+    async (href) => {
+      if (!api || !href) return
+      const target = parseMarkdownHref(href, currentFile, vaultNotes)
+      if (target.type === 'external') {
+        await api.openExternal(target.url)
+        return
+      }
+      if (target.type === 'invalid') {
+        notify(`无法识别的链接：${href}`, 'error')
+        return
+      }
+
+      const jumpToAnchor = (text, anchor) => {
+        if (!anchor) return null
+        const line = findHeadingLine(extractHeadingsFromText(text), anchor)
+        if (!line) {
+          notify(`未找到标题：${safeDecode(anchor)}`, 'error')
+          return -1
+        }
+        return line
+      }
+
+      if (target.type === 'anchor') {
+        const line = jumpToAnchor(editorRef.current?.getDoc?.() || content, target.anchor)
+        if (line && line > 0) editorRef.current?.goToLine(line)
+        return
+      }
+
+      // 非 Markdown 本地资源（PDF / 图片 / 附件）：直接交给系统打开，app:openPath 会校验存在性
+      const isMdFile = target.type === 'file' && /\.(md|markdown)$/i.test(target.path)
+      if (target.type === 'asset' || !isMdFile) {
+        const res = await api.openPath?.(target.path)
+        if (!res?.ok) notify(res?.error ? `无法打开：${res.error}` : `找不到链接目标：${target.path}`, 'error')
+        return
+      }
+
+      // Markdown 文件（含带锚点的跨文件跳转）
+      let exists = target.exists
+      let textForAnchor = ''
+      if (target.exists) {
+        try {
+          if (target.anchor) textForAnchor = (await api.readFile(target.path)).content
+        } catch {
+          exists = false
+        }
+      } else {
+        try {
+          textForAnchor = (await api.readFile(target.path)).content
+          exists = true
+        } catch {
+          exists = false
+        }
+      }
+
+      if (!exists) {
+        notify(`找不到链接目标：${target.path}`, 'error')
+        return
+      }
+
+      let line = null
+      if (target.anchor) {
+        if (!textForAnchor) {
+          try {
+            textForAnchor = (await api.readFile(target.path)).content
+          } catch {
+            textForAnchor = ''
+          }
+        }
+        line = jumpToAnchor(textForAnchor, target.anchor)
+        if (line === -1) line = null
+      }
+      await openFile(target.path, line || undefined)
+    },
+    [api, content, currentFile, notify, openFile, vaultNotes],
   )
 
   const openTag = useCallback(
@@ -2153,6 +2236,7 @@ export default function App() {
               onSelection={handleSelection}
               onOpenLink={openLink}
               onOpenTag={openTag}
+              onOpenMdLink={openMarkdownLink}
               onOpenExternal={(url) => api?.openExternal(url)}
               resolveLink={resolve}
               onMenu={(payload) => setMenu(payload)}
