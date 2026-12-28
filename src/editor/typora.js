@@ -632,18 +632,20 @@ export const typoraTheme = EditorView.theme({
     padding: '0.1em 0.32em',
   },
   '.cm-wys-table a': { color: 'var(--accent)', textDecoration: 'underline', cursor: 'pointer' },
-  '.cm-wys-table th, .cm-wys-table td': { cursor: 'pointer' },
-  /* 单元格编辑态不加蓝色外框，只用中性浅底 + 细内边线提示，保持表格整体观感 */
+  '.cm-wys-table th, .cm-wys-table td': { cursor: 'text' },
+  /* 单元格常驻 contenteditable：去掉 Chromium 原生 :focus-visible 焦点环，
+     编辑态与渲染态保持完全一致的字体 / 底色 / 边框，只多出一个文本光标（对齐 Typora） */
+  '.cm-wys-table th:focus, .cm-wys-table td:focus, .cm-wys-table th:focus-visible, .cm-wys-table td:focus-visible':
+    { outline: 'none !important' },
   '.cm-wys-table th.is-editing, .cm-wys-table td.is-editing': {
     cursor: 'text',
     outline: 'none',
-    backgroundColor: 'var(--bg, #fff)',
-    boxShadow: 'inset 0 0 0 1px var(--border-strong, #d6d6d2)',
-    fontFamily: 'var(--mono)',
-    fontSize: '0.9em',
+    caretColor: 'var(--accent)',
     whiteSpace: 'pre-wrap',
     wordBreak: 'break-word',
   },
+  /* 公式按整体编辑：不可进入 KaTeX 内部放置光标，选中时整块高亮 */
+  '.cm-wys-table .cm-cell-math': { userSelect: 'all' },
   '.cm-wys-table th.is-context, .cm-wys-table td.is-context': {
     backgroundColor: 'var(--bg-hover, #efefee)',
   },

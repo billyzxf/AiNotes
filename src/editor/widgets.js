@@ -12,7 +12,7 @@ import {
   setTableColumnAlign,
   updateRowLineText,
 } from '../lib/tableModel.mjs'
-import { renderCellInlineHtml } from '../lib/tableRender.mjs'
+import { renderCellInlineHtml, serializeCellMarkdown } from '../lib/tableRender.mjs'
 import { openMarkdownTarget } from './links.js'
 
 /* 资源路径解析挪到了 src/lib/asset.js（HTML 内联片段也要用），这里转出去保持旧引用可用 */
@@ -190,17 +190,31 @@ function modelCellText(table, rowIndex, colIndex) {
 
 function renderCellContent(cell, text, align) {
   cell.innerHTML = renderCellInlineHtml(text)
-  if (align) cell.style.textAlign = align
+  cell.style.textAlign = align || ''
+  // 公式渲染结果当原子块：光标不进入 KaTeX 内部，退格 / 删除整块带走
+  for (const math of cell.querySelectorAll('.cm-cell-math')) {
+    math.setAttribute('contenteditable', 'false')
+  }
 }
 
 function buildCellElement(tagName, rowIndex, colIndex, text, align) {
   const el = document.createElement(tagName)
   el.dataset.row = String(rowIndex)
   el.dataset.col = String(colIndex)
-  el.setAttribute('contenteditable', 'false')
+  // 单元格始终是渲染态 HTML 的可编辑区域：点击即出现光标、可直接拖选文字（对齐 Typora）
+  el.setAttribute('contenteditable', 'true')
   el.spellcheck = false
   renderCellContent(el, text, align)
   return el
+}
+
+function cellAt(wrap, target) {
+  const el = target instanceof Element ? target.closest('td, th') : null
+  return el && wrap.contains(el) ? el : null
+}
+
+function activeCellOf(wrap) {
+  return wrap?.__activeCell?.el || null
 }
 
 function renderTableSkeleton(wrap, table) {
@@ -243,56 +257,78 @@ function syncTableDom(wrap, raw, { rebuild = false } = {}) {
     bodyRows.some((tr) => tr.children.length !== table.colCount)
 
   if (structureChanged) {
-    // 结构变化（增删行列）时尽量保留正在编辑的单元格元素
-    const activeText = activeEl ? activeEl.textContent : ''
+    // 结构变化（增删行列）后按新模型重建骨架；仍在表格内的编辑位置恢复光标
     renderTableSkeleton(wrap, table)
     if (active && active.rowIndex <= table.rows.length && active.colIndex < table.colCount) {
       const nextEl = wrap.querySelector(
         `[data-row="${active.rowIndex}"][data-col="${active.colIndex}"]`,
       )
       if (nextEl) {
-        nextEl.textContent = activeText
-        nextEl.setAttribute('contenteditable', 'true')
         nextEl.classList.add('is-editing')
         wrap.__activeCell = { ...active, el: nextEl }
-        nextEl.focus()
+        nextEl.focus({ preventScroll: true })
         placeCaretAtEnd(nextEl)
-      } else {
-        wrap.__activeCell = null
+        return
       }
-    } else {
-      wrap.__activeCell = null
     }
+    wrap.__activeCell = null
     return
   }
 
   for (const cell of wrap.querySelectorAll('th, td')) {
-    if (cell === wrap.__activeCell?.el) continue
+    if (cell === activeEl) continue
     const r = Number(cell.dataset.row)
     const c = Number(cell.dataset.col)
     renderCellContent(cell, modelCellText(table, r, c), table.aligns[c])
   }
 }
 
-function readEditableText(el) {
-  const parts = []
-  const walk = (node) => {
-    if (node.nodeType === 3) parts.push(node.nodeValue || '')
-    else if (node.nodeName === 'BR') parts.push(' ')
-    else for (const child of node.childNodes) walk(child)
+/* 单元格里的公式（KaTeX 渲染结果）当原子元素处理：光标不放进它的内部，
+   否则输入的文字会落在 KaTeX 的 DOM 里、写回 Markdown 时被丢掉 */
+function mathSpanOf(node) {
+  const el = node instanceof Element ? node : node?.parentElement
+  return el?.closest?.('.cm-cell-math') || null
+}
+
+function rangeAtCellEdge(cell, atEnd) {
+  const range = document.createRange()
+  const kids = cell.childNodes
+  const edge = atEnd ? kids[kids.length - 1] : kids[0]
+  if (edge && edge.nodeType === 1 && mathSpanOf(edge)) {
+    if (atEnd) range.setStartAfter(edge)
+    else range.setStartBefore(edge)
+    range.collapse(true)
+    return range
   }
-  for (const child of el.childNodes) walk(child)
-  return parts.join('').replace(/\u00a0/g, ' ')
+  range.selectNodeContents(cell)
+  range.collapse(!atEnd)
+  return range
+}
+
+function setSelectionRange(range) {
+  try {
+    const sel = window.getSelection()
+    sel.removeAllRanges()
+    sel.addRange(range)
+  } catch {
+    /* 忽略选区异常 */
+  }
+}
+
+function placeCaretAfterNode(node) {
+  try {
+    const range = document.createRange()
+    range.setStartAfter(node)
+    range.collapse(true)
+    setSelectionRange(range)
+  } catch {
+    /* 忽略选区异常 */
+  }
 }
 
 function placeCaretAtEnd(el) {
   try {
-    const range = document.createRange()
-    range.selectNodeContents(el)
-    range.collapse(false)
-    const sel = window.getSelection()
-    sel.removeAllRanges()
-    sel.addRange(range)
+    setSelectionRange(rangeAtCellEdge(el, true))
   } catch {
     /* 忽略选区异常 */
   }
@@ -303,9 +339,16 @@ function placeCaretAtPoint(el, x, y) {
     if (typeof document.caretRangeFromPoint === 'function') {
       const range = document.caretRangeFromPoint(x, y)
       if (range && el.contains(range.startContainer)) {
-        const sel = window.getSelection()
-        sel.removeAllRanges()
-        sel.addRange(range)
+        const math = mathSpanOf(range.startContainer)
+        if (math && el.contains(math)) {
+          // 点到公式上：光标放到公式后面（公式本身不拆开编辑）
+          const after = document.createRange()
+          after.setStartAfter(math)
+          after.collapse(true)
+          setSelectionRange(after)
+          return
+        }
+        setSelectionRange(range)
         return
       }
     }
@@ -315,36 +358,53 @@ function placeCaretAtPoint(el, x, y) {
   placeCaretAtEnd(el)
 }
 
-/** 进入某个单元格的编辑状态：单元格内显示可编辑文本，表格整体仍是渲染态 */
+function hasSelectionInside(el) {
+  try {
+    const sel = window.getSelection()
+    if (!sel || !sel.rangeCount) return false
+    return el.contains(sel.anchorNode) && el.contains(sel.focusNode)
+  } catch {
+    return false
+  }
+}
+
+function isRangeSelectionIn(wrap) {
+  try {
+    const sel = window.getSelection()
+    if (!sel || !sel.rangeCount) return false
+    const range = sel.getRangeAt(0)
+    return !range.collapsed && wrap.contains(range.commonAncestorContainer)
+  } catch {
+    return false
+  }
+}
+
+/** 进入某个单元格的编辑态：单元格保持渲染后的样子，只多出一个文本光标（对齐 Typora） */
 export function activateTableCell(wrap, view, cell, caretPoint = null) {
   if (!wrap || !view || !cell) return false
   const rowIndex = Number(cell.dataset.row)
   const colIndex = Number(cell.dataset.col)
   if (!Number.isFinite(rowIndex) || !Number.isFinite(colIndex)) return false
 
-  // 先让上一个正在编辑的单元格恢复渲染态
-  const prev = wrap.__activeCell?.el
+  // 先让上一个正在编辑的单元格收起编辑态（保持内容同步）
+  const prev = activeCellOf(wrap)
   if (prev && prev !== cell) deactivateCellDom(prev, wrap.__tableModel)
 
-  let rawText = modelCellText(wrap.__tableModel, rowIndex, colIndex)
   const loc = getTableLocationFromDom(view, wrap)
-  if (loc) {
-    wrap.__tableModel = loc.table
-    rawText = modelCellText(loc.table, rowIndex, colIndex)
-  }
+  if (loc) wrap.__tableModel = loc.table
 
-  cell.textContent = rawText
-  cell.setAttribute('contenteditable', 'true')
   cell.classList.add('is-editing')
   wrap.__activeCell = { rowIndex, colIndex, el: cell }
-  cell.focus()
-  if (caretPoint) placeCaretAtPoint(cell, caretPoint.x, caretPoint.y)
-  else placeCaretAtEnd(cell)
+  if (document.activeElement !== cell && !cell.contains(document.activeElement)) {
+    cell.focus({ preventScroll: true })
+  }
+  if (caretPoint?.node) placeCaretAfterNode(caretPoint.node)
+  else if (caretPoint) placeCaretAtPoint(cell, caretPoint.x, caretPoint.y)
+  else if (!hasSelectionInside(cell)) placeCaretAtEnd(cell)
   return true
 }
 
 function deactivateCellDom(cell, model) {
-  cell.setAttribute('contenteditable', 'false')
   cell.classList.remove('is-editing')
   if (model) {
     const r = Number(cell.dataset.row)
@@ -354,7 +414,7 @@ function deactivateCellDom(cell, model) {
 }
 
 export function deactivateActiveTableCell(wrap) {
-  const active = wrap?.__activeCell?.el
+  const active = activeCellOf(wrap)
   if (!active) return
   deactivateCellDom(active, wrap.__tableModel)
   wrap.__activeCell = null
@@ -364,7 +424,7 @@ export function deactivateActiveTableCell(wrap) {
 function commitActiveCellInput(wrap, view, cell) {
   const r = Number(cell.dataset.row)
   const c = Number(cell.dataset.col)
-  const value = readEditableText(cell)
+  const value = serializeCellMarkdown(cell)
   const loc = getTableLocationFromDom(view, wrap)
   if (!loc) return
   const lineNo = loc.firstLine + (r === 0 ? 0 : r + 1)
@@ -391,6 +451,9 @@ function bindTableEvents(wrap, view) {
     if (event.button !== 0) return
     const target = event.target instanceof Element ? event.target : null
     if (!target) return
+    wrap.__pendingCell = null
+    wrap.__pendingPoint = null
+    wrap.__pendingMath = null
     const link = target.closest('a')
     if (link && wrap.contains(link)) {
       const href = link.dataset.mdHref || link.getAttribute('href') || ''
@@ -401,33 +464,66 @@ function bindTableEvents(wrap, view) {
       }
       return
     }
-    const cell = target.closest('td, th')
-    if (!cell || !wrap.contains(cell)) return
-    event.preventDefault()
+    const cell = cellAt(wrap, target)
+    if (!cell) return
+    // 不 preventDefault：让浏览器原生放置光标 / 拖选文字（可跨单元格选取、复制）
     event.stopPropagation()
-    if (wrap.__activeCell?.el === cell) {
-      placeCaretAtPoint(cell, event.clientX, event.clientY)
-      return
+    wrap.__pendingCell = cell
+    wrap.__pendingPoint = { x: event.clientX, y: event.clientY }
+    const prev = activeCellOf(wrap)
+    if (prev && prev !== cell) {
+      deactivateCellDom(prev, wrap.__tableModel)
+      wrap.__activeCell = null
     }
-    activateTableCell(wrap, view, cell, { x: event.clientX, y: event.clientY })
+    // 点到公式上：光标放到公式后面（公式作为整体，不拆开编辑）
+    const math = mathSpanOf(target)
+    if (math && wrap.contains(math)) {
+      wrap.__pendingMath = math
+    }
   })
 
+  // 单击（没有拖选）才进入编辑态：单元格保持渲染态，只出现光标
+  wrap.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null
+    if (target?.closest('a')) return
+    const cell = wrap.__pendingCell || cellAt(wrap, target)
+    const point = wrap.__pendingPoint
+    const math = wrap.__pendingMath
+    wrap.__pendingCell = null
+    wrap.__pendingPoint = null
+    wrap.__pendingMath = null
+    if (!cell) return
+    if (isRangeSelectionIn(wrap)) return
+    if (activeCellOf(wrap) === cell) return
+    activateTableCell(wrap, view, cell, math ? { node: math } : point)
+  })
+
+  // 任何落在单元格里的输入都直接写回文档：选着文字直接打字 = 替换（对齐 Typora 的直接编辑）
   wrap.addEventListener('input', (event) => {
-    const active = wrap.__activeCell?.el
-    if (!active) return
-    if (event.target === active || active.contains(event.target)) {
-      commitActiveCellInput(wrap, view, active)
+    const target = event.target instanceof Element ? event.target : null
+    const cell = cellAt(wrap, target)
+    if (!cell) return
+    const prev = activeCellOf(wrap)
+    if (prev && prev !== cell) deactivateCellDom(prev, wrap.__tableModel)
+    if (prev !== cell) {
+      cell.classList.add('is-editing')
+      wrap.__activeCell = {
+        rowIndex: Number(cell.dataset.row),
+        colIndex: Number(cell.dataset.col),
+        el: cell,
+      }
     }
+    commitActiveCellInput(wrap, view, cell)
   })
 
   wrap.addEventListener('focusout', (event) => {
-    const active = wrap.__activeCell?.el
+    const active = activeCellOf(wrap)
     if (!active) return
     const next = event.relatedTarget
     if (next && active.contains(next)) return
     // 延迟一拍判断：Tab/Enter 切换单元格时由切换逻辑自己接管
     setTimeout(() => {
-      if (wrap.__activeCell?.el !== active) return
+      if (activeCellOf(wrap) !== active) return
       if (document.activeElement !== active && !active.contains(document.activeElement)) {
         deactivateCellDom(active, wrap.__tableModel)
         wrap.__activeCell = null
@@ -435,11 +531,32 @@ function bindTableEvents(wrap, view) {
     }, 0)
   })
 
+  wrap.addEventListener('cut', (event) => {
+    // 选着文字剪切 = 删掉选区并写回文档（input 事件会触发提交）
+    if (!isRangeSelectionIn(wrap)) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+  })
+
   wrap.addEventListener('paste', (event) => {
-    const active = wrap.__activeCell?.el
-    if (!active) return
     event.preventDefault()
     event.stopPropagation()
+    const target = event.target instanceof Element ? event.target : null
+    const cell = activeCellOf(wrap) || cellAt(wrap, target)
+    if (!cell) return
+    if (activeCellOf(wrap) !== cell) {
+      const prev = activeCellOf(wrap)
+      if (prev) deactivateCellDom(prev, wrap.__tableModel)
+      cell.classList.add('is-editing')
+      wrap.__activeCell = {
+        rowIndex: Number(cell.dataset.row),
+        colIndex: Number(cell.dataset.col),
+        el: cell,
+      }
+      cell.focus({ preventScroll: true })
+      if (!hasSelectionInside(cell)) placeCaretAtEnd(cell)
+    }
     const text = (event.clipboardData?.getData('text/plain') || '').replace(/\s*\n\s*/g, ' ')
     document.execCommand('insertText', false, text)
   })

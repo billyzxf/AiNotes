@@ -85,6 +85,7 @@ fs.writeFileSync(
     "export * as tableRender from '../src/lib/tableRender.mjs'",
     "export * as markdownLinks from '../src/lib/markdownLinks.mjs'",
     "export * as mermaidBlocks from '../src/lib/mermaidBlocks.mjs'",
+    "export * as mermaidRender from '../src/lib/mermaidRender.js'",
     "export { EditorState } from '@codemirror/state'",
   ].join('\n'),
 )
@@ -98,7 +99,7 @@ await build({
 })
 
 const mod = await import(pathToFileURL(path.join(outDir, 'bundle.mjs')).href)
-const { grounding, actions, proposals, anchors, vaultIndex, semantics, markdownMath, mathRender, htmlRender, pdfNotes, codeHighlight, imageSave, imagePaste, editorCommands, pdfAi, pdfEmbed, fileTypes, agentPrompt, aiUsage, sessions, model, web, zoom, themes, widgets, tableModel, tableRender, markdownLinks, mermaidBlocks, EditorState } = mod
+const { grounding, actions, proposals, anchors, vaultIndex, semantics, markdownMath, mathRender, htmlRender, pdfNotes, codeHighlight, imageSave, imagePaste, editorCommands, pdfAi, pdfEmbed, fileTypes, agentPrompt, aiUsage, sessions, model, web, zoom, themes, widgets, tableModel, tableRender, markdownLinks, mermaidBlocks, mermaidRender, EditorState } = mod
 const dshEvents = require(path.join(root, 'electron', 'dshEvents.js'))
 const dshRuntime = require(path.join(root, 'electron', 'dsh.js'))
 const localSearch = require(path.join(root, 'electron', 'localSearch.js'))
@@ -2286,6 +2287,49 @@ const appMenu = require(path.join(root, 'electron', 'menu.js'))
   check('普通 js 代码块不被当成 mermaid', blocks.every((b) => !b.code.includes('const mermaid')))
   check('isMermaidInfo 识别大小写与附加参数', mermaidBlocks.isMermaidInfo('Mermaid') && mermaidBlocks.isMermaidInfo('mermaid title="x"') && !mermaidBlocks.isMermaidInfo('mermaidx') && !mermaidBlocks.isMermaidInfo('js'))
   check('kanban 的 @{ ticket: DT-1 } 注解原样保留', mermaidBlocks.scanMermaidBlocks('```mermaid\nkanban\n  [提升]@{ ticket: DT-1 }\n```')[0].code.includes('@{ ticket: DT-1 }'))
+}
+
+/* ------------------------------------------------------------------ */
+/* 甘特图宽度与字号配置                                                  */
+/* ------------------------------------------------------------------ */
+{
+  check('isGanttSource 识别 gantt 与 frontmatter 配置', mermaidRender.isGanttSource('gantt\n  title x') && mermaidRender.isGanttSource('---\ntitle: t\n---\ngantt\n  title x') && mermaidRender.isGanttSource('  GANTT\n  title x'))
+  check('isGanttSource 不误判 kanban / flowchart / 含 gantt 字样标题', !mermaidRender.isGanttSource('kanban\n  [a]') && !mermaidRender.isGanttSource('flowchart TD\n  A-->B') && !mermaidRender.isGanttSource('flowchart TD\n  A[gantt]-->B'))
+  equal('clampGanttWidth 默认 / 下限 / 上限', [mermaidRender.clampGanttWidth(undefined), mermaidRender.clampGanttWidth(100), mermaidRender.clampGanttWidth(99999), mermaidRender.clampGanttWidth(640)], [mermaidRender.GANTT_DEFAULT_WIDTH, mermaidRender.GANTT_MIN_WIDTH, mermaidRender.GANTT_MAX_WIDTH, 640])
+  equal('clampGanttWidth 四舍五入', mermaidRender.clampGanttWidth(639.6), 640)
+  const cfg = mermaidRender.themeConfigOf('paper', 688)
+  check('甘特图配置按容器宽度排版且字号放大', cfg.gantt.useWidth === 688 && cfg.gantt.fontSize === 14 && cfg.gantt.sectionFontSize === 14 && cfg.gantt.barHeight >= 24, JSON.stringify(cfg.gantt))
+  check('未传宽度时甘特图用默认宽度', mermaidRender.themeConfigOf('default').gantt.useWidth === mermaidRender.GANTT_DEFAULT_WIDTH)
+}
+
+/* ------------------------------------------------------------------ */
+/* 表格单元格 DOM -> Markdown 反序列化                                   */
+/* ------------------------------------------------------------------ */
+{
+  const text = (value) => ({ nodeType: 3, nodeValue: value })
+  const el = (tag, attrs, children) => ({
+    nodeType: 1,
+    nodeName: tag,
+    tagName: tag,
+    childNodes: children || [],
+    attrs: attrs || {},
+    getAttribute(name) {
+      return Object.prototype.hasOwnProperty.call(this.attrs, name) ? this.attrs[name] : null
+    },
+    get textContent() {
+      return (this.childNodes || []).map((c) => (c.nodeType === 3 ? c.nodeValue : c.textContent)).join('')
+    },
+  })
+
+  equal('纯文本原样还原', tableRender.serializeCellMarkdown(el('TD', {}, [text('普通文字')])), '普通文字')
+  equal('加粗 / 斜体 / 删除线还原', tableRender.serializeCellMarkdown(el('TD', {}, [el('STRONG', {}, [text('粗')]), text(' '), el('EM', {}, [text('斜')]), text(' '), el('DEL', {}, [text('删')])])), '**粗** *斜* ~~删~~')
+  equal('行内代码还原', tableRender.serializeCellMarkdown(el('TD', {}, [el('CODE', {}, [text('a$b')])])), '`a$b`')
+  equal('行内公式还原为 $...$', tableRender.serializeCellMarkdown(el('TD', {}, [el('SPAN', { class: 'cm-cell-math is-inline', 'data-tex': 'x^2', 'data-display': '0' }, [text('x2')])])), '$x^2$')
+  equal('块公式还原为 $$...$$', tableRender.serializeCellMarkdown(el('TD', {}, [el('SPAN', { class: 'cm-cell-math is-display', 'data-tex': '\\frac{1}{2}', 'data-display': '1' }, [text('1/2')])])), '$$\\frac{1}{2}$$')
+  equal('链接还原为 [文字](data-md-href)', tableRender.serializeCellMarkdown(el('TD', {}, [el('A', { 'data-md-href': '阅读提问卡模板.md', href: '#' }, [text('模板')])])), '[模板](阅读提问卡模板.md)')
+  equal('<br> 转空格且折叠换行', tableRender.serializeCellMarkdown(el('TD', {}, [text('甲'), el('BR'), text('乙\n丙')])), '甲 乙 丙')
+  equal('嵌套加粗里的公式保留标记', tableRender.serializeCellMarkdown(el('TD', {}, [el('STRONG', {}, [el('SPAN', { class: 'cm-cell-math is-inline', 'data-tex': 'a+b', 'data-display': '0' }, [text('a+b')])])])), '**$a+b$**')
+  equal('nbsp 归一成普通空格', tableRender.serializeCellMarkdown(el('TD', {}, [text('a\u00a0b')])), 'a b')
 }
 
 removeTmpDir(outDir)

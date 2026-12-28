@@ -70,8 +70,9 @@ export function renderCellInlineHtml(text) {
     parts.push(renderTextSegment(source.slice(pos, span.start)))
     const res = renderMathHtml(span.tex, span.display)
     if (res.ok) {
+      // data-tex / data-display：点进公式或序列化单元格时用来还原 $...$ / $$...$$ 源码
       parts.push(
-        `<span class="cm-cell-math ${span.display ? 'is-display' : 'is-inline'}">${res.html}</span>`,
+        `<span class="cm-cell-math ${span.display ? 'is-display' : 'is-inline'}" data-tex="${escapeHtml(span.tex)}" data-display="${span.display ? '1' : '0'}">${res.html}</span>`,
       )
     } else {
       parts.push(
@@ -82,4 +83,55 @@ export function renderCellInlineHtml(text) {
   }
   parts.push(renderTextSegment(source.slice(pos)))
   return parts.join('')
+}
+
+/* 把「渲染态单元格 DOM」还原成 Markdown 源码：加粗 / 斜体 / 删除线 / 行内代码 / 链接 /
+   KaTeX 公式都从对应元素还原，其它节点按纯文本拼接。纯函数（只依赖 nodeType / nodeName /
+   childNodes / getAttribute / textContent），方便自测在无 DOM 环境里验证。 */
+export function serializeCellMarkdown(cell) {
+  if (!cell) return ''
+  const walkList = (nodes) => {
+    let out = ''
+    for (const node of Array.from(nodes || [])) out += walkNode(node)
+    return out
+  }
+  const walkNode = (node) => {
+    if (!node) return ''
+    if (node.nodeType === 3) return node.nodeValue || ''
+    if (node.nodeType !== 1) return ''
+    const tag = String(node.nodeName || node.tagName || '').toUpperCase()
+    if (tag === 'BR') return ' '
+    const cls = node.getAttribute?.('class') || ''
+    if (tag === 'SPAN' && /(^|\s)cm-cell-math(\s|$)/.test(cls)) {
+      const tex = node.getAttribute('data-tex') || ''
+      if (!tex) return walkList(node.childNodes)
+      return node.getAttribute('data-display') === '1' ? `$$${tex}$$` : `$${tex}$`
+    }
+    if (tag === 'SPAN' && /(^|\s)cm-cell-math-error(\s|$)/.test(cls)) {
+      return node.textContent || ''
+    }
+    if (tag === 'CODE') return `\`${node.textContent || ''}\``
+    if (tag === 'STRONG' || tag === 'B') {
+      const inner = walkList(node.childNodes)
+      return inner ? `**${inner}**` : ''
+    }
+    if (tag === 'EM' || tag === 'I') {
+      const inner = walkList(node.childNodes)
+      return inner ? `*${inner}*` : ''
+    }
+    if (tag === 'DEL' || tag === 'S' || tag === 'STRIKE') {
+      const inner = walkList(node.childNodes)
+      return inner ? `~~${inner}~~` : ''
+    }
+    if (tag === 'A') {
+      const href = node.getAttribute?.('data-md-href') || node.getAttribute?.('href') || ''
+      const label = walkList(node.childNodes)
+      return href ? `[${label}](${href})` : label
+    }
+    return walkList(node.childNodes)
+  }
+  return walkList(cell.childNodes)
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s*\r?\n\s*/g, ' ')
+    .trim()
 }

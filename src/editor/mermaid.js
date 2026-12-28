@@ -1,7 +1,7 @@
 import { StateField } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import { scanMermaidBlocks } from '../lib/mermaidBlocks.mjs'
-import { renderMermaid } from '../lib/mermaidRender.js'
+import { refineGanttAxis, renderMermaid } from '../lib/mermaidRender.js'
 
 /* Mermaid 图表的所见即所得渲染（对齐 Typora）：
    - ```mermaid 围栏代码块在光标不进入时整块替换成渲染后的 SVG 图表；
@@ -48,6 +48,8 @@ function paintMermaid(container, code, theme, { live = false } = {}) {
   let timer = null
   let renderToken = 0
   let unsubscribeTheme = null
+  let resizeObserver = null
+  let lastWidth = 0
 
   const dispose = () => {
     disposed = true
@@ -56,13 +58,24 @@ function paintMermaid(container, code, theme, { live = false } = {}) {
       unsubscribeTheme()
       unsubscribeTheme = null
     }
+    if (resizeObserver) {
+      resizeObserver.disconnect()
+      resizeObserver = null
+    }
   }
   container.__mmdDispose = dispose
 
-  const run = async (source, key) => {
+  /* 甘特图按容器实际宽度排版：宽度量化到 16px 一档，避免拖窗口时频繁重排 / 爆缓存 */
+  const measureWidth = () => {
+    const raw = container.clientWidth || container.parentElement?.clientWidth || 0
+    if (!raw) return 0
+    return Math.round(raw / 16) * 16
+  }
+
+  const run = async (source, key, width) => {
     const token = ++renderToken
     container.classList.add('is-loading')
-    const res = await renderMermaid(source, key)
+    const res = await renderMermaid(source, key, width)
     if (disposed || token !== renderToken) return
     container.classList.remove('is-loading')
     container.textContent = ''
@@ -74,6 +87,7 @@ function paintMermaid(container, code, theme, { live = false } = {}) {
         svg.removeAttribute('height')
         svg.style.maxWidth = '100%'
         svg.style.height = 'auto'
+        refineGanttAxis(svg)
       }
       return
     }
@@ -92,15 +106,16 @@ function paintMermaid(container, code, theme, { live = false } = {}) {
   const schedule = (source, key, immediate = false) => {
     if (timer) clearTimeout(timer)
     if (immediate) {
-      run(source, key)
+      run(source, key, lastWidth)
       return
     }
     timer = setTimeout(() => {
       timer = null
-      run(source, key)
+      run(source, key, lastWidth)
     }, LIVE_DEBOUNCE)
   }
 
+  lastWidth = measureWidth()
   // 占位提示（首次渲染期间避免闪空）
   if (!container.querySelector('svg')) {
     container.textContent = ''
@@ -117,6 +132,18 @@ function paintMermaid(container, code, theme, { live = false } = {}) {
     theme = nextTheme
     schedule(code, theme, true)
   })
+
+  // 容器宽度变化（窗口缩放 / 侧栏开合）后按新宽度重排甘特图
+  if (typeof ResizeObserver === 'function') {
+    resizeObserver = new ResizeObserver(() => {
+      if (disposed) return
+      const next = measureWidth()
+      if (!next || next === lastWidth) return
+      lastWidth = next
+      schedule(code, theme, false)
+    })
+    resizeObserver.observe(container)
+  }
 
   return {
     update(nextCode, nextTheme, { live: nextLive = live } = {}) {
