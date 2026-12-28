@@ -3,6 +3,7 @@ import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { highlightToHtml } from '../lib/codeHighlight.js'
+import MermaidBlock from './MermaidBlock.jsx'
 
 /* AI 回复用 Markdown 渲染：模型输出天然是 Markdown，直接当富文本看比看源码舒服。
    remark-math + rehype-katex 让 $...$ / $$...$$ 公式按 KaTeX 排版，和编辑器里保持一致。 */
@@ -39,6 +40,9 @@ export default function MessageContent({ content, onOpenExternal }) {
             if (isBlockCode(className, children)) {
               const raw = String(children ?? '').replace(/\n$/, '')
               const lang = /language-([\w+#.-]+)/.exec(className || '')?.[1] || ''
+              if (lang.toLowerCase() === 'mermaid') {
+                return <MermaidBlock code={raw} />
+              }
               const html = highlightToHtml(raw, lang)
               if (html) {
                 return (

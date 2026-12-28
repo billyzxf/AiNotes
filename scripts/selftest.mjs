@@ -84,6 +84,7 @@ fs.writeFileSync(
     "export * as tableModel from '../src/lib/tableModel.mjs'",
     "export * as tableRender from '../src/lib/tableRender.mjs'",
     "export * as markdownLinks from '../src/lib/markdownLinks.mjs'",
+    "export * as mermaidBlocks from '../src/lib/mermaidBlocks.mjs'",
     "export { EditorState } from '@codemirror/state'",
   ].join('\n'),
 )
@@ -97,7 +98,7 @@ await build({
 })
 
 const mod = await import(pathToFileURL(path.join(outDir, 'bundle.mjs')).href)
-const { grounding, actions, proposals, anchors, vaultIndex, semantics, markdownMath, mathRender, htmlRender, pdfNotes, codeHighlight, imageSave, imagePaste, editorCommands, pdfAi, pdfEmbed, fileTypes, agentPrompt, aiUsage, sessions, model, web, zoom, themes, widgets, tableModel, tableRender, markdownLinks, EditorState } = mod
+const { grounding, actions, proposals, anchors, vaultIndex, semantics, markdownMath, mathRender, htmlRender, pdfNotes, codeHighlight, imageSave, imagePaste, editorCommands, pdfAi, pdfEmbed, fileTypes, agentPrompt, aiUsage, sessions, model, web, zoom, themes, widgets, tableModel, tableRender, markdownLinks, mermaidBlocks, EditorState } = mod
 const dshEvents = require(path.join(root, 'electron', 'dshEvents.js'))
 const dshRuntime = require(path.join(root, 'electron', 'dsh.js'))
 const localSearch = require(path.join(root, 'electron', 'localSearch.js'))
@@ -2244,6 +2245,47 @@ const appMenu = require(path.join(root, 'electron', 'menu.js'))
   equal('extractHeadingsFromText 跳过代码块内 # 注释', markdownLinks.extractHeadingsFromText('```\n# 注释\n```\n## 真标题\n'), [{ level: 2, title: '真标题', line: 4 }])
 
   check('isSafeHref 放行笔记内相对 .md 与 #锚点，拒绝 javascript:', htmlRender.isSafeHref('foo/bar.md#标题') && htmlRender.isSafeHref('#标题') && !htmlRender.isSafeHref('javascript:alert(1)'))
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Mermaid 围栏块扫描                                                    */
+/* ------------------------------------------------------------------ */
+{
+  const doc = [
+    '# 图表示例',
+    '',
+    '```mermaid',
+    'gantt',
+    '  title 工作列表',
+    '  section Immediate',
+    '  A :active, work1, 2025-07-20, 1w',
+    '```',
+    '',
+    '普通代码块不算：',
+    '```js',
+    'const mermaid = 1',
+    '```',
+    '',
+    '~~~mermaid',
+    'kanban',
+    '  [日常]',
+    '    [任务A]',
+    '~~~',
+    '',
+    '未闭合的围栏不算：',
+    '```mermaid',
+    'flowchart TD',
+  ].join('\n')
+
+  const blocks = mermaidBlocks.scanMermaidBlocks(doc)
+  check('扫描到 2 个已闭合的 mermaid 块（未闭合的不算）', blocks.length === 2, JSON.stringify(blocks.map((b) => b.code)))
+  check('mermaid 块带起止行号', blocks[0].startLine === 3 && blocks[0].endLine === 8 && blocks[1].startLine === 15 && blocks[1].endLine === 19, JSON.stringify(blocks.map((b) => [b.startLine, b.endLine])))
+  check('mermaid 块 code 提取正确（保留 gantt 正文）', blocks[0].code.startsWith('gantt') && blocks[0].code.includes('title 工作列表'), blocks[0].code)
+  check('from/to 区间覆盖完整围栏', doc.slice(blocks[0].from, blocks[0].to).startsWith('```mermaid') && doc.slice(blocks[0].from, blocks[0].to).endsWith('```'))
+  check('普通 js 代码块不被当成 mermaid', blocks.every((b) => !b.code.includes('const mermaid')))
+  check('isMermaidInfo 识别大小写与附加参数', mermaidBlocks.isMermaidInfo('Mermaid') && mermaidBlocks.isMermaidInfo('mermaid title="x"') && !mermaidBlocks.isMermaidInfo('mermaidx') && !mermaidBlocks.isMermaidInfo('js'))
+  check('kanban 的 @{ ticket: DT-1 } 注解原样保留', mermaidBlocks.scanMermaidBlocks('```mermaid\nkanban\n  [提升]@{ ticket: DT-1 }\n```')[0].code.includes('@{ ticket: DT-1 }'))
 }
 
 removeTmpDir(outDir)

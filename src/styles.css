@@ -42,6 +42,8 @@
   --input-bg: #ffffff;
   --table-head-bg: #f7f8fa;
   --table-row-hover: #fafbfc;
+  /* 表格隔行斑马纹：偶数行铺一层透明度很高的浅灰，奇数行保持底色 */
+  --table-zebra: rgba(15, 23, 42, 0.028);
   --chip-bg: #ffffff;
   --scrollbar: #d7d7d4;
   --scrollbar-hover: #bcbcb8;
@@ -111,6 +113,7 @@
   --input-bg: #fefbf5;
   --table-head-bg: #f4eddd;
   --table-row-hover: #f8f2e6;
+  --table-zebra: rgba(120, 90, 40, 0.04);
   --chip-bg: #fefbf5;
   --scrollbar: #d9cfba;
   --scrollbar-hover: #c4b79d;
@@ -162,6 +165,7 @@
   --input-bg: #fbfefb;
   --table-head-bg: #eef7f0;
   --table-row-hover: #f4fbf5;
+  --table-zebra: rgba(20, 90, 50, 0.035);
   --chip-bg: #fbfefb;
   --scrollbar: #c3d9c6;
   --scrollbar-hover: #a9c7ae;
@@ -213,6 +217,7 @@
   --input-bg: #fbfdff;
   --table-head-bg: #eaf3fb;
   --table-row-hover: #f2f8fe;
+  --table-zebra: rgba(20, 70, 120, 0.035);
   --chip-bg: #fbfdff;
   --scrollbar: #c2d4e4;
   --scrollbar-hover: #a8c0d6;
@@ -264,6 +269,7 @@
   --input-bg: #fffbfc;
   --table-head-bg: #f9eef0;
   --table-row-hover: #fcf5f6;
+  --table-zebra: rgba(120, 40, 60, 0.035);
   --chip-bg: #fffbfc;
   --scrollbar: #e2ccd0;
   --scrollbar-hover: #cfb0b6;
@@ -315,6 +321,7 @@
   --input-bg: #fcfdfe;
   --table-head-bg: #eff2f6;
   --table-row-hover: #f5f7f9;
+  --table-zebra: rgba(30, 40, 60, 0.035);
   --chip-bg: #fcfdfe;
   --scrollbar: #cdd3db;
   --scrollbar-hover: #b5bdc8;
@@ -2277,6 +2284,44 @@ body.is-resizing iframe {
 .md-body th {
   background: var(--table-head-bg);
   font-weight: 650;
+}
+
+.md-body tbody tr:nth-child(even) {
+  background: var(--table-zebra, rgba(15, 23, 42, 0.028));
+}
+
+/* Mermaid 图表（AI 回复里的 ```mermaid 代码块） */
+.md-mermaid {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel, #fff);
+  overflow-x: auto;
+  text-align: center;
+}
+
+.md-mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.md-mermaid.is-loading {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.md-mermaid-error {
+  color: var(--danger, #d64545);
+  font-size: 12px;
+  font-family: var(--mono);
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+.md-mermaid-src {
+  margin: 6px 0 0 !important;
+  text-align: left;
 }
 
 .md-body hr {

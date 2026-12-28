@@ -3,7 +3,7 @@
 本地优先的 Markdown 笔记本，交互参考 Typora：**默认所见即所得，随时可切源码**。
 所有笔记都是磁盘上普通的 `.md` 文件，不锁进数据库，随时能用 Typora / Obsidian / VS Code 打开。
 
-## 已经实现（v0.5.4）
+## 已经实现（v0.5.5）
 
 **编辑**
 
@@ -13,6 +13,8 @@
 - 表格渲染成真正的 HTML 表格（表头、对齐、边框）：**v0.5.4 起 Typora 式常驻渲染 + 单元格就地编辑**——光标进入表格不再退回 `|` 源码；点击某个单元格只有该格切换为原始 Markdown 文本供直接修改，其余格子保持公式 / 粗体 / 链接渲染；输入时只重写对应单行源码（保留 CodeMirror 撤销栈与自动保存），支持 Tab / Shift+Tab 前后跳格（末尾 Tab 自动加一行）、Enter 下一行（末行自动新建）、Esc 退出
 - **表格右键菜单（v0.5.4）**：在任意单元格上右键可「在上方 / 下方插入行」「删除当前行」（表头禁删）、「在左侧 / 右侧插入列」「删除当前列」（仅剩 1 列禁删）、设置列对齐（默认 / 左 / 居中 / 右）、复制表格 Markdown、删除整个表格
 - **表格公式与转义（v0.5.4）**：单元格内支持块级 `$$...$$` 与行内 `$...$` 的 KaTeX 渲染（行内代码 `` `...` `` 中的 `$` 不误判），`\|` 转义竖线正常切分与还原，单元格内的 Markdown 链接可直接点击跳转
+- **表格观感优化（v0.5.5）**：单元格进入编辑态不再出现突兀的蓝色外框，改用中性细内边线 + 白底 + 等宽字体提示正在编辑；数据行采用隔行斑马纹（白色与透明度很高的浅灰交替，6 套主题各有配套的 `--table-zebra` 淡色），表头列名加粗，整体观感对齐 Typora
+- **Mermaid 图表（v0.5.5）**：` ```mermaid ` 围栏代码块（含 `gantt`、`kanban`、`flowchart`、`sequenceDiagram`、`classDiagram`、`stateDiagram`、`pie`、`erDiagram` 等 Mermaid 11 全部图型，支持围栏内的 YAML frontmatter 配置与 kanban 的 `@{ ticket: …, priority: …, assigned: … }` 注解）在光标不进入时整块就地渲染成 SVG 图表；点击图表即回到源码编辑，同时**源码下方挂一份随输入实时更新的预览**（防抖 300ms），移出光标恢复图表；图表配色跟随当前主题（切换主题自动重绘），渲染失败时显示错误原因与源码；AI 回复里的 Mermaid 代码块同样渲染。Mermaid 通过动态 `import()` 懒加载，不拖慢启动
 - **普通 Markdown 链接点击跳转（v0.5.4）**：`[文字](地址)` 在渲染态**单击即可跳转**，光标进入该行露出源码时可 **Ctrl/Cmd + 点击**；支持当前文件标题锚点 `#标题`、相对路径另一个笔记 `xxx.md` / `sub/笔记.md`（含中文名、URL 编码、省略 `.md` 后缀、库内同名相对路径兜底）以及跨文件带锚点 `xxx.md#标题`（自动定位到目标标题行）；找不到目标文件时仅提示、不自动新建；双链 `[[...]]` 与 `#标签` 仍保持 Ctrl+点击
 - 代码块按语言语法高亮（highlight.js）：**v0.5.3 起默认「素白」主题对齐 VS Code Light+ 的亮色配色**——关键字蓝 `#0000ff`、控制流紫 `#af00db`、类名/类型青 `#267f99`、函数名棕黄 `#795e26`、字符串红棕 `#a31515`、注释绿 `#008000`、数字/常量翠绿 `#098658`、变量深蓝 `#001080`；其他主题也各有配套的亮色代码配色
   支持 Python / Bash / JS / TS / C / C++ / Java / Go / Rust / SQL / JSON / YAML / Markdown / HTML / CSS 等 36 种常用语言（另加自定义的 `gdscript`、`tscn` 共 38 种）及 `py`、`sh`、`js`、`yml`、`c++` 等别名，纯文本与未标注语言的代码块保持原样
@@ -303,10 +305,10 @@ node scripts/make-sample-pdf.mjs   # 重新生成 demo-notes/样例论文.pdf（
 
 | 文件 | 用途 |
 | --- | --- |
-| `release\win-unpacked-0.5.4\AiNotes.exe` | 免安装绿色版，整个目录拷走即可运行 |
+| `release\win-unpacked-0.5.5\AiNotes.exe` | 免安装绿色版，整个目录拷走即可运行 |
 | `release\AiNotes-Setup-0.5.4.exe` | NSIS 安装版（约 217 MB），双击按向导安装（可选安装目录，默认 `%LOCALAPPDATA%\Programs\AiNotes`），创建桌面 / 开始菜单快捷方式，可在「设置 → 应用」卸载且不删数据 |
 
-> 目录整理：旧版构建与 0.5.1 / 0.5.2 产物已清理；0.5.3 免安装版已由 0.5.4 取代（0.5.3 安装包保留作历史备份），当前推荐版本为 v0.5.4。
+> 目录整理：旧版构建与 0.5.1 / 0.5.2 产物已清理；0.5.3 免安装版已由 0.5.4 取代（0.5.3 安装包保留作历史备份）。**v0.5.5 目前只出了免安装版**——按要求先让用户测试，确认没有阶段性 bug 后再补打 `AiNotes-Setup-0.5.5.exe` 安装包；在此之前安装版仍以 0.5.4 为准。
 
 ## 结构
 
@@ -346,12 +348,13 @@ src/
     web.js          网页 AI 纯逻辑：搜索引擎表、normalizeUrl / displayUrl / hostOf / pageKey / isWebUrl、网页正文截取、网页问答消息构造
     proposals.js    提案创建、查重、待审上限、冲突校验
   browser/useWebBrowser.js  浏览器状态 hook：标签页、收藏、历史、下载、选区、持久化（config.json）、与主进程同步可见性与 bounds
-  components/       EditorPane / FileTree / RightDock / AiPanel / AgentPanel / PdfAiPanel / WebAiPanel / BrowserSidebar / BrowserWorkspace / SessionHistory / ModelIcon / AiSettings / UsageBadge / ImageSettings / LinksPanel / MessageContent / PdfViewer / ZoomControls / HtmlPreview / ImagePreview
+  components/       EditorPane / FileTree / RightDock / AiPanel / AgentPanel / PdfAiPanel / WebAiPanel / BrowserSidebar / BrowserWorkspace / SessionHistory / ModelIcon / AiSettings / UsageBadge / ImageSettings / LinksPanel / MessageContent / PdfViewer / ZoomControls / HtmlPreview / ImagePreview / MermaidBlock
                     ContextMenu（支持图标行与子菜单）/ MenuIcons
   editor/
     cm.js           CodeMirror 装配：基础排版、源码高亮、行内命令、大纲提取
     typora.js       混合渲染装饰层 + 表格块 + frontmatter 折叠
     math.js         块级公式 StateField + 行内公式 ViewPlugin + KaTeX Widget
+    mermaid.js      Mermaid 块级 StateField + 图表 Widget + 源码下方实时预览 Widget（主题联动重绘）
     html.js         块级 / 行内 HTML 渲染 + 白名单清洗 + 点击露出源码
     links.js        [[双链]] 与 #标签 的装饰和 Ctrl+点击跳转
     anchors.js      提案锚点：随编辑平移 + 高亮
@@ -364,6 +367,8 @@ src/
     tableModel.mjs   Markdown 表格解析、序列化、行列增删与单行写回（纯函数）
     tableRender.mjs  表格单元格内联渲染（KaTeX $$ / $ 公式、粗斜体、链接 data-md-href、\| 转义）
     markdownLinks.mjs 普通 Markdown 链接目标解析（相对路径 / 库内兜底 / URL 编码）与标题锚点匹配
+    mermaidBlocks.mjs Mermaid 围栏块扫描（``` / ~~~、info 参数、未闭合不认，纯函数）
+    mermaidRender.js  Mermaid 懒加载渲染封装（主题配置、串行队列、结果缓存、SVG 清洗）
     mathRender.js   KaTeX 渲染封装（失败返回原始源码）
     htmlRender.js   HTML 白名单清洗 → DocumentFragment，链接接管
     asset.js        相对路径资源解析（ainotes:// 协议）
@@ -373,7 +378,7 @@ src/
   pdf/embed.js      用 pdf-lib 把划线 / 笔记写成标准 PDF 注解（Highlight + Text），清理自有旧注解、保留他人注解
   styles.css        设计变量与全部 UI 样式
 scripts/
-  selftest.mjs        自测（531 项）
+  selftest.mjs        自测（538 项）
   mock-llm.mjs        本地假模型服务（含 /models）
   make-sample-pdf.mjs 生成样例 PDF
   patch-rcedit.mjs    修 electron-builder 的 rcedit 空 OriginalFilename
@@ -459,12 +464,11 @@ PDF 阅读助手的「引导」式苏格拉底提问（guided learning）、
 
 ## 下一步（按顺序建议）
 
-1. Mermaid 图渲染
-2. PDF：独立缩放拖动的手型工具、矩形/文字框标注、按颜色筛选笔记
-3. AI 文件助手增强：审批白名单/按路径范围授权、让助手读当前 PDF 的划线笔记、内置「总结这篇笔记并归档」等预设任务
-4. 导出 PDF / HTML
-5. 大文件性能：装饰层做增量更新（目前整页重算，几千行以内无感知）
-6. dsh 引擎：接入真实 DeepSeek API 回归 `web_search` / `read_image`，把 dsh 的 `todo_write` 渲染成面板内的待办卡片，以及评估内置引擎是否保留（等 dsh 引擎稳定后可以只留一套）
+1. PDF：独立缩放拖动的手型工具、矩形/文字框标注、按颜色筛选笔记
+2. AI 文件助手增强：审批白名单/按路径范围授权、让助手读当前 PDF 的划线笔记、内置「总结这篇笔记并归档」等预设任务
+3. 导出 PDF / HTML
+4. 大文件性能：装饰层做增量更新（目前整页重算，几千行以内无感知）
+5. dsh 引擎：接入真实 DeepSeek API 回归 `web_search` / `read_image`，把 dsh 的 `todo_write` 渲染成面板内的待办卡片，以及评估内置引擎是否保留（等 dsh 引擎稳定后可以只留一套）
 
 ## 已知取舍
 

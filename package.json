@@ -1,7 +1,7 @@
 {
   "name": "ainotes",
   "productName": "AiNotes",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "private": true,
   "description": "AiNotes — 纯本地 Markdown 双模式笔记应用",
   "main": "electron/main.js",
@@ -77,6 +77,7 @@
   "dependencies": {
     "highlight.js": "^11.10.0",
     "katex": "^0.16.47",
+    "mermaid": "^11.17.2",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "3.11.174",
     "react-markdown": "^10.1.0",

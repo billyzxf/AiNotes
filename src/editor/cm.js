@@ -21,6 +21,7 @@ import { anchorDecorations, anchorField, proposalTheme } from './anchors.js'
 import { linkClickHandler, linkDecorations, linkTheme } from './links.js'
 import { mathBlocks, mathEnter, mathInline, mathTheme } from './math.js'
 import { htmlBlocks, htmlInline, htmlTheme } from './html.js'
+import { mermaidBlocks, mermaidTheme } from './mermaid.js'
 import { menuKeymap } from './commands.js'
 import { tokenizeCode } from '../lib/codeHighlight.js'
 
@@ -301,6 +302,8 @@ export function modeExtensions(mode, { onChange, onCursor, onOutline, onSelectio
     htmlBlocks,
     htmlInline,
     htmlTheme,
+    mermaidBlocks,
+    mermaidTheme,
     typoraTheme,
     linkDecorations,
     linkTheme,

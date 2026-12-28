@@ -621,6 +621,7 @@ export const typoraTheme = EditorView.theme({
     lineHeight: '1.7',
   },
   '.cm-wys-table tr:last-child td': { borderBottom: 'none' },
+  '.cm-wys-table tbody tr:nth-child(even)': { background: 'var(--table-zebra, rgba(15, 23, 42, 0.028))' },
   '.cm-wys-table tbody tr:hover': { background: 'var(--table-row-hover, #fafbfc)' },
   '.cm-wys-table code': {
     fontFamily: 'var(--mono)',
@@ -632,19 +633,19 @@ export const typoraTheme = EditorView.theme({
   },
   '.cm-wys-table a': { color: 'var(--accent)', textDecoration: 'underline', cursor: 'pointer' },
   '.cm-wys-table th, .cm-wys-table td': { cursor: 'pointer' },
+  /* 单元格编辑态不加蓝色外框，只用中性浅底 + 细内边线提示，保持表格整体观感 */
   '.cm-wys-table th.is-editing, .cm-wys-table td.is-editing': {
     cursor: 'text',
-    outline: '2px solid var(--accent)',
-    outlineOffset: '-2px',
+    outline: 'none',
     backgroundColor: 'var(--bg, #fff)',
+    boxShadow: 'inset 0 0 0 1px var(--border-strong, #d6d6d2)',
     fontFamily: 'var(--mono)',
     fontSize: '0.9em',
     whiteSpace: 'pre-wrap',
     wordBreak: 'break-word',
   },
   '.cm-wys-table th.is-context, .cm-wys-table td.is-context': {
-    outline: '2px solid var(--accent)',
-    outlineOffset: '-2px',
+    backgroundColor: 'var(--bg-hover, #efefee)',
   },
   '.cm-wys-table .cm-cell-math.is-display': {
     display: 'block',
